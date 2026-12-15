@@ -147,7 +147,7 @@ func TestRegistryUsesProviderContract(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if response.ProviderName != "test" || response.Model != "test-model" {
+	if response.ProviderName != "llamacpp" || response.Model != "test-model" {
 		t.Fatalf("response metadata = %#v", response)
 	}
 
