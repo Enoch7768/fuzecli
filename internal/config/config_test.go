@@ -52,6 +52,7 @@ func TestSaveLoadRoundTrip(t *testing.T) {
 	setTestConfigHome(t, tmp)
 
 	c := Default()
+	c.AllowProviderFallback = true
 	c.Providers["openai"] = ProviderConfig{APIKey: "secret", DefaultModel: "model"}
 	if err := Save(c); err != nil {
 		t.Fatal(err)
@@ -71,6 +72,9 @@ func TestSaveLoadRoundTrip(t *testing.T) {
 	}
 	if got.DefaultProvider != c.DefaultProvider {
 		t.Fatal("default provider round trip failed")
+	}
+	if got.AllowProviderFallback != c.AllowProviderFallback {
+		t.Fatal("provider fallback preference round trip failed")
 	}
 	if _, err := os.Stat(Path()); err != nil {
 		t.Fatal(err)
@@ -206,4 +210,17 @@ func TestDebugModePersistsOnAndOff(t *testing.T) {
 	got, err = Load()
 	if err != nil { t.Fatal(err) }
 	if got.DebugMode { t.Fatal("debug mode should persist as disabled") }
+}
+
+func TestSetAllowProviderFallback(t *testing.T) {
+	tmp := t.TempDir()
+	setTestConfigHome(t, tmp)
+	if err := Set("allow_provider_fallback", "on"); err != nil { t.Fatal(err) }
+	got, err := Load()
+	if err != nil { t.Fatal(err) }
+	if !got.AllowProviderFallback { t.Fatal("provider fallback should be enabled") }
+	if err := Set("allow_provider_fallback", "off"); err != nil { t.Fatal(err) }
+	got, err = Load()
+	if err != nil { t.Fatal(err) }
+	if got.AllowProviderFallback { t.Fatal("provider fallback should be disabled") }
 }
