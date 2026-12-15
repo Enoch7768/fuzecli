@@ -11,9 +11,16 @@ import (
 
 type RoutingRequest struct {
 	Options           RequestOptions
-	RequireStreaming  bool
-	RequireToolCalling bool
-	RequireVision     bool
+	RequireStreaming         bool
+	RequireToolCalling       bool
+	RequireJSONSchema        bool
+	RequireVision            bool
+	RequireAudio             bool
+	RequireReasoning         bool
+	RequireEmbeddings        bool
+	RequireParallelToolCalls bool
+	RequirePromptCaching     bool
+	RequireContextCaching    bool
 	PreferredProvider string
 	PreferredModel    string
 	Candidates        []string
@@ -55,6 +62,15 @@ func (r *Registry) Route(ctx context.Context, messages []Message, request Routin
 		seen[name] = struct{}{}
 
 		options := request.Options
+		options.RequireToolCalling = options.RequireToolCalling || request.RequireToolCalling
+		options.RequireJSONSchema = options.RequireJSONSchema || request.RequireJSONSchema
+		options.RequireVision = options.RequireVision || request.RequireVision
+		options.RequireAudio = options.RequireAudio || request.RequireAudio
+		options.RequireReasoning = options.RequireReasoning || request.RequireReasoning
+		options.RequireEmbeddings = options.RequireEmbeddings || request.RequireEmbeddings
+		options.RequireParallelToolCalls = options.RequireParallelToolCalls || request.RequireParallelToolCalls
+		options.RequirePromptCaching = options.RequirePromptCaching || request.RequirePromptCaching
+		options.RequireContextCaching = options.RequireContextCaching || request.RequireContextCaching
 		if request.PreferredModel != "" {
 			options.Model = request.PreferredModel
 		}
@@ -67,12 +83,6 @@ func (r *Registry) Route(ctx context.Context, messages []Message, request Routin
 			continue
 		}
 		if request.RequireStreaming && !capabilities.Streaming {
-			continue
-		}
-		if request.RequireToolCalling && !capabilities.ToolCalling {
-			continue
-		}
-		if request.RequireVision && !capabilities.Vision {
 			continue
 		}
 		if !SupportsRequest(capabilities, options) {
