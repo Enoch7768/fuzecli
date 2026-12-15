@@ -246,3 +246,36 @@ func TestRegistryFallbackHealthAndEstimate(t *testing.T) {
 		t.Fatalf("unexpected fallback estimate: %#v", estimate)
 	}
 }
+
+func TestRegistryStreamEventsEmitsNormalizedLifecycle(t *testing.T) {
+	p := conformanceProvider{name: "events"}
+	registry := NewRegistry(nil, nil, p)
+	events, err := registry.StreamEvents(context.Background(), p.Name(), []Message{{Role: "user", Content: "hello"}}, RequestOptions{Model: "test-model"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	var got []StreamEventType
+	var content string
+	for event := range events {
+		got = append(got, event.Type)
+		content += event.Delta
+		if event.RequestID == "" || event.Provider != p.Name() || event.Model != "test-model" || event.Time.IsZero() {
+			t.Fatalf("stream event is missing request metadata: %#v", event)
+		}
+		if event.Error != nil {
+			t.Fatal(event.Error)
+		}
+	}
+	want := []StreamEventType{EventMessageStart, EventContentDelta, EventMessageDone}
+	if len(got) != len(want) {
+		t.Fatalf("event sequence = %#v, want %#v", got, want)
+	}
+	for i := range want {
+		if got[i] != want[i] {
+			t.Fatalf("event sequence = %#v, want %#v", got, want)
+		}
+	}
+	if content != "ok" {
+		t.Fatalf("stream content = %q, want ok", content)
+	}
+}
