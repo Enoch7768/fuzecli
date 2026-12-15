@@ -2,12 +2,15 @@ package main
 
 import (
 	"bufio"
+	"context"
 	"fmt"
 	"os"
 	"sort"
 	"strconv"
+	"time"
 	"strings"
 
+	"github.com/Enoch7768/fuzecli/internal/app"
 	"github.com/Enoch7768/fuzecli/internal/config"
 	"github.com/Enoch7768/fuzecli/internal/provider"
 )
@@ -29,6 +32,18 @@ func init() {
 				}
 				os.Exit(0)
 			}
+		case "test":
+			name := ""
+			if len(os.Args) >= 4 { name = os.Args[3] }
+			if len(os.Args) > 4 {
+				fmt.Fprintln(os.Stderr, "usage: aicli provider test [provider]")
+				os.Exit(2)
+			}
+			if err := providerTestCommand(name); err != nil {
+				fmt.Fprintln(os.Stderr, "provider test:", err)
+				os.Exit(1)
+			}
+			os.Exit(0)
 		}
 	}
 }
@@ -40,7 +55,7 @@ func providerSetupCommand() error {
 	}
 
 	names := provider.CompatibleProviderNames()
-	for _, name := range []string{"openai", "gemini", "gemini-normalizer", "groq", "anthropic", "llamacpp"} {
+	for _, name := range []string{"openai", "gemini", "groq", "anthropic", "llamacpp"} {
 		found := false
 		for _, existing := range names {
 			if existing == name {
@@ -64,9 +79,6 @@ func providerSetupCommand() error {
 			marker = "✓"
 		}
 		label := name
-		if name == "gemini-normalizer" {
-			label = "gemini-normalizer  (Gemini JSON fixer / Gemini 3.6 Flash)"
-		}
 		fmt.Printf("  %2d. [%s] %s\n", i+1, marker, label)
 	}
 	fmt.Println()
@@ -103,6 +115,13 @@ func providerSetupCommand() error {
 	}
 	if model != "" {
 		cfg.DefaultModel = model
+	}
+
+	if provider.DefaultBaseURL(name) == "" && name != "llamacpp" {
+		fmt.Printf("Base URL [%s] (leave blank to keep current): ", cfg.BaseURL)
+		baseURL, err := readProviderLine(reader)
+		if err != nil { return err }
+		if baseURL != "" { cfg.BaseURL = baseURL }
 	}
 
 	current.Providers[name] = cfg
@@ -160,4 +179,47 @@ func readProviderLine(reader *bufio.Reader) (string, error) {
 		return "", err
 	}
 	return strings.TrimSpace(line), nil
+}
+
+func providerTestCommand(name string) error {
+	cfg, err := config.Load()
+	if err != nil {
+		return err
+	}
+	if strings.TrimSpace(name) == "" {
+		name = cfg.DefaultProvider
+	}
+	if name == "" || name == "auto" {
+		return fmt.Errorf("choose a specific provider with 'aicli provider test <name>'")
+	}
+	a, err := app.Load()
+	if err != nil {
+		return err
+	}
+	defer a.Close()
+
+	ctx, cancel := context.WithTimeout(context.Background(), 90*time.Second)
+	defer cancel()
+	providerName, model, err := a.ProviderAndModel(name, "")
+	if err != nil {
+		return err
+	}
+	fmt.Printf("Testing provider: %s\nModel: %s\n", providerName, model)
+	models, modelErr := a.Registry.ListModels(ctx, providerName)
+	if modelErr == nil {
+		fmt.Printf("Model discovery: OK (%d model(s) returned)\n", len(models))
+	} else {
+		fmt.Printf("Model discovery: unavailable (%v)\n", modelErr)
+	}
+	response, err := a.Registry.Send(ctx, providerName, []provider.Message{{Role: "user", Content: "Reply with exactly: FUZECLI_CONNECTION_OK"}}, provider.RequestOptions{
+		Model: model, Temperature: 0, MaxTokens: 64,
+	})
+	if err != nil {
+		return fmt.Errorf("completion test failed: %w", err)
+	}
+	if response == nil || strings.TrimSpace(response.Content) == "" {
+		return fmt.Errorf("provider accepted the request but returned an empty response")
+	}
+	fmt.Printf("Completion: OK\nActual provider: %s\nActual model: %s\nResponse: %s\n", response.ProviderName, response.Model, strings.TrimSpace(response.Content))
+	return nil
 }
