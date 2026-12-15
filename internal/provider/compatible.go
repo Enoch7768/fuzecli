@@ -143,8 +143,10 @@ func (p *compatibleProvider) Stream(ctx context.Context, messages []Message, opt
 	out := make(chan StreamChunk)
 	go func() {
 		defer close(out)
+		seenDone := false
 		err := ReadSSE(ctx, resp, func(data string) error {
 			if data == "[DONE]" {
+				seenDone = true
 				out <- StreamChunk{Done: true}
 				return nil
 			}
@@ -173,7 +175,9 @@ func (p *compatibleProvider) Stream(ctx context.Context, messages []Message, opt
 			out <- StreamChunk{Error: err}
 			return
 		}
-		out <- StreamChunk{Done: true}
+		if !seenDone {
+			out <- StreamChunk{Error: fmt.Errorf("%s: stream ended before [DONE]", p.name)}
+		}
 	}()
 	return out, nil
 }
