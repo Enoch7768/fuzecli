@@ -46,3 +46,7 @@ type RequestEstimator interface {
 type ErrorNormalizer interface {
 	NormalizeError(error) error
 }
+
+type ModelCapabilityProvider interface {
+	ModelCapabilities(context.Context, string) (Capabilities, error)
+}
