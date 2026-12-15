@@ -21,6 +21,7 @@ type RequestOptions struct {
 	JSONSchema        map[string]any
 	JSONSchemaStrict         bool
 	RequireToolCalling       bool
+	RequireJSONSchema        bool
 	RequireVision            bool
 	RequireAudio             bool
 	RequireReasoning         bool
