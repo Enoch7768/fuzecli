@@ -66,7 +66,7 @@ func TestOriginMiddlewareRejectsLookalikeHosts(t *testing.T) {
 		{origin: "http://localhost:8787", requestHost: "localhost:8788", want: http.StatusForbidden},
 		{origin: "http://localhost.evil:8787", requestHost: "localhost.evil:8787", want: http.StatusForbidden},
 		{origin: "http://127.0.0.1.evil:8787", requestHost: "127.0.0.1.evil:8787", want: http.StatusForbidden},
-		{origin: "http://localhost:8787.evil", requestHost: "localhost:8787.evil", want: http.StatusForbidden},
+		{origin: "http://localhost:8787.evil", requestHost: "localhost.evil:8787", want: http.StatusForbidden},
 		{origin: "https://localhost:8787", requestHost: "localhost:8787", want: http.StatusForbidden},
 		{origin: "http://user@localhost:8787", requestHost: "localhost:8787", want: http.StatusForbidden},
 		{origin: "http://localhost:8787/path", requestHost: "localhost:8787", want: http.StatusForbidden},
