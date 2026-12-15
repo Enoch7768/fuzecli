@@ -39,29 +39,15 @@ func Load() (*App, error) {
 		return nil, err
 	}
 
-	defaults := map[string]string{}
-
-	for name, cfg := range c.Providers {
-		defaults[name] = cfg.DefaultModel
-	}
-
-	r := provider.NewRegistry(
-		c.FallbackOrder,
-		defaults,
-		buildProviders(c)...,
-	)
-	r.SetExplicitFallback(c.AllowProviderFallback)
+	a := &App{Config: c}
+	a.ReloadProviders()
 
 	p, err := profile.Load()
 	if err != nil {
 		return nil, err
 	}
-
-	return &App{
-		Config:   c,
-		Registry: r,
-		Profile:  p,
-	}, nil
+	a.Profile = p
+	return a, nil
 }
 
 func (a *App) SetSafeMode(enabled bool) { a.SafeMode = enabled }
