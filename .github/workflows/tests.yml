@@ -46,3 +46,11 @@ jobs:
 
       - name: Run provider, provider factory, and FuzeAI CLI tests with race detection
         run: go test -race ./internal/provider/... ./internal/providerfactory/... ./cmd/aicli
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+
+      - name: Run FuzeAI evaluation tooling tests
+        run: python -m unittest discover -s training/fuzeai -p 'test_*.py' -v
