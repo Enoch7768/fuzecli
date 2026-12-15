@@ -11,7 +11,7 @@ SCRIPT = Path(__file__).with_name("compare_model_runs.py")
 
 
 class ModelRunComparisonTests(unittest.TestCase):
-    def write_run(self, path, adapter=None, revision="a" * 40, task_prompt="Write a safe function."):
+    def write_run(self, path, adapter=None, revision="a" * 40, task_prompt="Write a safe function.", adapter_base_revision=None):
         metadata = {
             "record_type": "run_metadata",
             "model": "Qwen/Qwen2.5-Coder-3B-Instruct",
@@ -33,7 +33,7 @@ class ModelRunComparisonTests(unittest.TestCase):
             "adapter": adapter,
             "adapter_sha256": "c" * 64 if adapter else None,
             "adapter_base_model": "Qwen/Qwen2.5-Coder-3B-Instruct" if adapter else None,
-            "adapter_base_revision": revision if adapter else None,
+            "adapter_base_revision": (adapter_base_revision or revision) if adapter else None,
         }
         generation = {
             "record_type": "generation",
@@ -142,6 +142,23 @@ class ModelRunComparisonTests(unittest.TestCase):
             result = self.run_compare(base, adapter, root / "comparison.json")
             self.assertEqual(result.returncode, 2)
             self.assertIn("revision", result.stderr)
+
+    def test_rejects_adapter_trained_from_a_different_base_revision(self):
+        with tempfile.TemporaryDirectory() as temp:
+            root = Path(temp)
+            base = root / "base.jsonl"
+            adapter = root / "adapter.jsonl"
+            self.write_run(base, revision="a" * 40)
+            self.write_run(
+                adapter,
+                adapter="/models/fuzeai-lora",
+                revision="a" * 40,
+                adapter_base_revision="d" * 40,
+            )
+
+            result = self.run_compare(base, adapter, root / "comparison.json")
+            self.assertEqual(result.returncode, 2)
+            self.assertIn("adapter training base revision", result.stderr)
 
     def test_rejects_different_task_prompts(self):
         with tempfile.TemporaryDirectory() as temp:
