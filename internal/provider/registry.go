@@ -363,6 +363,62 @@ func (r *Registry) Stream(ctx context.Context, name string, messages []Message, 
 	return nil, last
 }
 
+func (r *Registry) StreamEvents(ctx context.Context, name string, messages []Message, opts RequestOptions) (<-chan StreamEvent, error) {
+	stream, err := r.Stream(ctx, name, messages, opts)
+	if err != nil {
+		return nil, err
+	}
+	requestID := strings.TrimSpace(opts.RequestID)
+	if requestID == "" {
+		requestID = fmt.Sprintf("%s-%d-%d", name, time.Now().UnixNano(), requestSequence.Add(1))
+	}
+	out := make(chan StreamEvent)
+	go func() {
+		defer close(out)
+		emit := func(event StreamEvent) bool {
+			event.RequestID = requestID
+			event.Provider = name
+			event.Model = opts.Model
+			event.Time = time.Now()
+			select {
+			case out <- event:
+				return true
+			case <-ctx.Done():
+				return false
+			}
+		}
+		if !emit(StreamEvent{Type: EventMessageStart}) {
+			return
+		}
+		completed := false
+		for chunk := range stream {
+			if chunk.Error != nil {
+				emit(StreamEvent{Type: EventStreamError, Error: r.NormalizeError(name, chunk.Error)})
+				return
+			}
+			if chunk.Delta != "" || chunk.FinishReason != "" {
+				if !emit(StreamEvent{Type: EventContentDelta, Delta: chunk.Delta, FinishReason: chunk.FinishReason}) {
+					return
+				}
+			}
+			if chunk.Usage != (Usage{}) {
+				if !emit(StreamEvent{Type: EventUsage, Usage: chunk.Usage}) {
+					return
+				}
+			}
+			if chunk.Done {
+				completed = true
+				emit(StreamEvent{Type: EventMessageDone, Usage: chunk.Usage, FinishReason: chunk.FinishReason})
+				return
+			}
+		}
+		if !completed && ctx.Err() == nil {
+			emit(StreamEvent{Type: EventStreamError, Error: fmt.Errorf("%s: stream ended without a completion event", name)})
+		}
+	}()
+	return out, nil
+}
+
 func (r *Registry) streamWithRetry(ctx context.Context, name string, messages []Message, opts RequestOptions) (<-chan StreamChunk, error) {
 	if strings.TrimSpace(opts.RequestID) == "" {
 		opts.RequestID = fmt.Sprintf("%s-%d-%d", name, time.Now().UnixNano(), requestSequence.Add(1))
