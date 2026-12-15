@@ -7,19 +7,33 @@ import (
 	"net/http/httptest"
 	"testing"
 
-	"github.com/Enoch7768/fuzecli/internal/config"
+	"github.com/Enoch7768/fuzecli/internal/config"\n\t"github.com/Enoch7768/fuzecli/internal/provider"
 )
 
-func TestFactoryRegistersCompatibleProviders(t *testing.T) {
+func TestFactoryRegistersEveryCatalogAndNativeProviderExactlyOnce(t *testing.T) {
 	providers := New(config.Default())
-	seen := map[string]bool{}
+	seen := make(map[string]bool, len(providers))
 	for _, p := range providers {
+		if p == nil {
+			t.Fatal("provider factory returned a nil provider")
+		}
+		if seen[p.Name()] {
+			t.Fatalf("provider factory registered %q more than once", p.Name())
+		}
 		seen[p.Name()] = true
 	}
-	for _, name := range []string{"openrouter", "together", "fireworks", "inference-net", "custom-1", "custom-2", "custom-3"} {
+	for _, name := range []string{"openai", "gemini", "groq", "anthropic", "llamacpp"} {
 		if !seen[name] {
-			t.Fatalf("provider factory did not register %q", name)
+			t.Fatalf("provider factory did not register native provider %q", name)
 		}
+	}
+	for _, name := range provider.CompatibleProviderNames() {
+		if !seen[name] {
+			t.Fatalf("provider factory did not register catalog provider %q", name)
+		}
+	}
+	if len(seen) != len(provider.CompatibleProviderNames())+5 {
+		t.Fatalf("registered %d providers; want %d", len(seen), len(provider.CompatibleProviderNames())+5)
 	}
 	if seen["azure-openai"] {
 		t.Fatal("provider factory must not register azure-openai")
