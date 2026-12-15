@@ -17,7 +17,7 @@ func buildProviders(c config.Config) []provider.Provider {
 		gemini.New(c.Providers["gemini"].APIKey, ""),
 		groq.New(c.Providers["groq"].APIKey, ""),
 		anthropic.New(c.Providers["anthropic"].APIKey, ""),
-		llamacpp.New(c.Providers["llamacpp"].BaseURL),
+		llamacpp.NewWithAPIKey(c.Providers["llamacpp"].APIKey, c.Providers["llamacpp"].BaseURL),
 	}
 	return append(procs, providerfactory.New(c)...)
 }
