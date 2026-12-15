@@ -4,14 +4,14 @@ These scripts provide reproducible, repository-side evidence for the FuzeAI agen
 
 ## 1. Audit the actual Colab dataset
 
-Run from the Kaggle notebook/runtime with the training JSONL available in the input or working directory. Kaggle input datasets are read-only, so write reports under `/kaggle/working`:
+Run from the Kaggle notebook/runtime with the training JSONL available in the input or working directory. Kaggle input datasets are read-only, so write reports under `/kaggle/working`. If you have separate validation/test files, pass both to check exact conversation overlap. If the records include a scenario-family/cluster identifier, pass its actual metadata key with `--group-field`; do not assume a `project_id` exists:
 
 ```bash
 python training/fuzeai/audit_dataset.py \
   /path/to/train.jsonl \
   --compare-split /path/to/validation.jsonl \
   --compare-split /path/to/test.jsonl \
-  --project-field metadata.project_id \
+  --group-field metadata.YOUR_SCENARIO_GROUP_KEY \
   --out-dir /kaggle/working/FuzeAI/reports/dataset-audit
 ```
 
@@ -21,13 +21,13 @@ If the repository is not cloned in Kaggle, upload the script or run it from a re
 - `rejected_rows.jsonl`: line numbers and rejection reasons/hashes; it does not copy raw rejected content.
 - `review_flags.jsonl`: heuristic secret/path-traversal/placeholder flags and row hashes for human review.
 - `cross_split_duplicates.jsonl`: exact normalized conversation overlaps against each supplied `--compare-split` file, with source and comparison line numbers.
-- `cross_project_duplicates.jsonl`: project IDs shared across splits when `--project-field` is supplied.
+- `cross_group_duplicates.jsonl`: scenario-group IDs shared across splits when `--group-field` is supplied.
 
-Exit code 1 means schema/JSON issues, exact cross-split overlaps, missing requested project IDs, or project IDs shared across splits were found. Structured assistant JSON targets are checked for the supported chat/edit types, required response text and file contents, allowed edit actions, and safe relative paths. Conversation ordering checks reject assistant messages before the first user and system messages after the first message. Plain-text assistant targets remain valid. Supply `--project-field` using the actual dotted metadata key in your dataset; the example above is illustrative and must be changed if your schema differs. Review flags are heuristics, not automatic proof of a defect. The source datasets are never modified. The approximate token estimate is not a tokenizer measurement. This pass does not detect semantic near-duplicates or benchmark-answer leakage, and it does not prove answer correctness.
+Exit code 1 means schema/JSON issues, exact cross-split overlaps, missing requested group IDs, or group IDs shared across splits were found. Structured assistant JSON targets are checked for the supported chat/edit types, required response text and file contents, allowed edit actions, and safe relative paths. Conversation ordering checks reject assistant messages before the first user and system messages after the first message. Plain-text assistant targets remain valid. Supply `--group-field` using the actual dotted scenario-family/cluster metadata key in your dataset. The exact key is not documented yet; replace the placeholder only after inspecting the real JSONL. Review flags are heuristics, not automatic proof of a defect. The source datasets are never modified. The approximate token estimate is not a tokenizer measurement. This pass does not detect semantic near-duplicates or benchmark-answer leakage, and it does not prove answer correctness.
 
-## 2. Create project-separated train/validation/test splits
+## 2. Create scenario-group-separated train/validation/test splits
 
-After the source audit, create the holdout splits by keeping every record from one project in the same split. Use the real project metadata field from the dataset:
+After the source audit, create the holdout splits by keeping every record from one scenario family/cluster in the same split. Batch 003 has 130 scenario clusters with diagnosis, solution-design, and validation examples; all related task types must stay together. Use the actual metadata field that identifies that scenario group:
 
 ```bash
 python training/fuzeai/split_dataset.py \
@@ -37,7 +37,7 @@ python training/fuzeai/split_dataset.py \
   --seed 42
 ```
 
-Replace `metadata.project_id` with the actual dotted metadata key. The tool refuses missing project IDs, duplicate conversations, invalid records, fewer than three distinct projects, and existing outputs unless `--overwrite` is supplied. It never modifies the source dataset. Review `split_manifest.json` for project membership, actual record ratios, and SHA-256 hashes; uneven project sizes can make actual ratios differ from the requested 80/10/10.
+Replace `metadata.YOUR_SCENARIO_GROUP_KEY` with the actual dotted metadata key after inspecting the JSONL schema. No exact scenario-group field name is currently documented, so do not guess it. The tool refuses missing group IDs, duplicate conversations, invalid records, fewer than three distinct groups, and existing outputs unless `--overwrite` is supplied. It never modifies the source dataset. Review `split_manifest.json` for group membership, actual record ratios, and SHA-256 hashes; uneven group sizes can make actual ratios differ from the requested 80/10/10.
 
 Then audit the train split against the two holdouts:
 
@@ -50,7 +50,7 @@ python training/fuzeai/audit_dataset.py \
   --out-dir /kaggle/working/FuzeAI/reports/split-audit
 ```
 
-The split audit must report zero exact conversation overlaps and zero project overlaps before training. Keep the test split untouched during training and model selection.
+The split audit must report zero exact conversation overlaps and zero scenario-group overlaps before training. Keep the test split untouched during training and model selection.
 
 ## 3. Pin and run the base-model generation baseline
 
