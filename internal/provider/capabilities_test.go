@@ -85,8 +85,11 @@ func TestNativeProviderCapabilityProfiles(t *testing.T) {
 
 func TestUnknownProviderCapabilitiesAreConservative(t *testing.T) {
 	capabilities := CapabilitiesOf(conformanceProvider{name: "unknown-custom-provider"})
-	if capabilities.Streaming || capabilities.StructuredOutput || capabilities.JSONSchema || capabilities.Tools || capabilities.Vision || capabilities.Audio || capabilities.Reasoning || capabilities.Embeddings || capabilities.ModelListing {
-		t.Fatalf("unknown provider advertised unverified capabilities: %#v", capabilities)
+	if !capabilities.Streaming || !capabilities.StructuredOutput || !capabilities.ModelListing {
+		t.Fatalf("unknown legacy provider is missing compatibility baseline: %#v", capabilities)
+	}
+	if capabilities.JSONSchema || capabilities.Tools || capabilities.Vision || capabilities.Audio || capabilities.Reasoning || capabilities.Embeddings || capabilities.PromptCaching || capabilities.ContextCaching || capabilities.ParallelToolCalls {
+		t.Fatalf("unknown provider advertised unverified advanced capabilities: %#v", capabilities)
 	}
 }
 
