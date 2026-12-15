@@ -55,7 +55,7 @@ func (m *runtimePreviewManager) Start(root, requested string) (RuntimePreviewInf
 
 	cmd := exec.Command(command, args...)
 	cmd.Dir = root
-	cmd.Env = append(security.SubprocessEnvironment(os.Environ()), env...)
+	cmd.Env = previewEnvironment(os.Environ(), env)
 	output := &boundedBuffer{limit: 64 << 10}
 	cmd.Stdout = output
 	cmd.Stderr = output
@@ -92,6 +92,10 @@ func (m *runtimePreviewManager) Stop() {
 	}
 	m.cmd = nil
 	m.info = RuntimePreviewInfo{}
+}
+
+func previewEnvironment(base, additional []string) []string {
+	return append(security.SubprocessEnvironment(base), additional...)
 }
 
 func detectRuntime(root, requested string) (string, error) {
