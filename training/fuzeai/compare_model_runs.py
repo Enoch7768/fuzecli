@@ -47,6 +47,8 @@ def read_run(path: Path) -> dict[str, Any]:
     metadata = records[0]
     summary = records[-1]
     generations = records[1:-1]
+    if not isinstance(metadata, dict) or not isinstance(summary, dict) or any(not isinstance(row, dict) for row in generations):
+        raise ValueError(f"{path}: every JSONL record must be an object")
     if metadata.get("record_type") != "run_metadata":
         raise ValueError(f"{path}: first record must be run_metadata")
     if summary.get("record_type") != "run_summary":
@@ -83,8 +85,8 @@ def validate_pair(base: dict[str, Any], adapter: dict[str, Any]) -> None:
     if not adapter_meta.get("adapter"):
         raise ValueError("adapter run metadata must identify the adapter artifact")
     adapter_hash = adapter_meta.get("adapter_sha256")
-    if not isinstance(adapter_hash, str) or len(adapter_hash) != 64:
-        raise ValueError("adapter run must include a SHA-256 fingerprint of the adapter artifact")
+    if not isinstance(adapter_hash, str) or len(adapter_hash) != 64 or any(char not in "0123456789abcdef" for char in adapter_hash.lower()):
+        raise ValueError("adapter run must include a valid SHA-256 fingerprint of the adapter artifact")
 
     for field in COMPARABLE_FIELDS:
         if base_meta.get(field) != adapter_meta.get(field):
