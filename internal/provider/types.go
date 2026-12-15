@@ -65,6 +65,28 @@ type StreamChunk struct {
 	Usage        Usage
 }
 
+type StreamEventType string
+
+const (
+	EventMessageStart  StreamEventType = "message_start"
+	EventContentDelta  StreamEventType = "content_delta"
+	EventUsage         StreamEventType = "usage"
+	EventMessageDone   StreamEventType = "message_done"
+	EventStreamError   StreamEventType = "error"
+)
+
+type StreamEvent struct {
+	Type         StreamEventType `json:"type"`
+	RequestID    string          `json:"request_id,omitempty"`
+	Provider     string          `json:"provider,omitempty"`
+	Model        string          `json:"model,omitempty"`
+	Delta        string          `json:"delta,omitempty"`
+	FinishReason string          `json:"finish_reason,omitempty"`
+	Usage        Usage           `json:"usage,omitempty"`
+	Error        error           `json:"-"`
+	Time         time.Time       `json:"time"`
+}
+
 type Provider interface {
 	Send(ctx context.Context, messages []Message, opts RequestOptions) (*Response, error)
 	Stream(ctx context.Context, messages []Message, opts RequestOptions) (<-chan StreamChunk, error)
