@@ -117,7 +117,10 @@ func (r *Registry) Estimate(name string, messages []Message, opts RequestOptions
 	}
 	inputTokens := (characters + 3) / 4
 	inputTokens += len(messages) * 4
-	outputTokens := maxInt(opts.MaxTokens, 0)
+	outputTokens := opts.MaxTokens
+	if outputTokens < 0 {
+		outputTokens = 0
+	}
 	return RequestEstimate{
 		InputTokens: inputTokens,
 		MaxOutputTokens: outputTokens,
