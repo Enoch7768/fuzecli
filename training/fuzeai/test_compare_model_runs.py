@@ -1,3 +1,4 @@
+import ast
 import hashlib
 import json
 import subprocess
@@ -66,6 +67,28 @@ class ModelRunComparisonTests(unittest.TestCase):
             text=True,
             check=False,
         )
+
+    def test_baseline_runner_has_valid_python_syntax(self):
+        source = Path(__file__).with_name("run_model_baseline.py").read_text(encoding="utf-8")
+        ast.parse(source)
+
+    def test_adapter_artifact_fingerprint_changes_with_contents(self):
+        import runpy
+
+        baseline = runpy.run_path(str(Path(__file__).with_name("run_model_baseline.py")))
+        fingerprint = baseline["artifact_sha256"]
+        with tempfile.TemporaryDirectory() as temp:
+            root = Path(temp)
+            adapter = root / "adapter"
+            adapter.mkdir()
+            weights = adapter / "adapter_model.bin"
+            weights.write_bytes(b"adapter weights v1")
+            first = fingerprint(adapter)
+            weights.write_bytes(b"adapter weights v2")
+            second = fingerprint(adapter)
+            self.assertNotEqual(first, second)
+            self.assertEqual(len(first), 64)
+            self.assertEqual(len(second), 64)
 
     def test_creates_paired_scoring_template_for_identical_runs(self):
         with tempfile.TemporaryDirectory() as temp:
