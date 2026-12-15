@@ -50,6 +50,7 @@ func Load() (*App, error) {
 		defaults,
 		buildProviders(c)...,
 	)
+	r.SetExplicitFallback(c.AllowProviderFallback)
 
 	p, err := profile.Load()
 	if err != nil {
