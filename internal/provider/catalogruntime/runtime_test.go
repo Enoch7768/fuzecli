@@ -99,3 +99,63 @@ func TestReadLimitedBodyAllowsEmptyBody(t *testing.T) {
 		t.Fatalf("expected empty body, got %q", body)
 	}
 }
+
+func TestStreamRejectsMissingDoneMarker(t *testing.T) {
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("Content-Type", "text/event-stream")
+		_, _ = w.Write([]byte("data: {\"choices\":[{\"delta\":{\"content\":\"partial\"}}]}\n\n"))
+	}))
+	defer server.Close()
+
+	p := New("test", "", server.URL, "", 10000, 1000, 500)
+	stream, err := p.Stream(context.Background(), []provider.Message{{Role: "user", Content: "hi"}}, provider.RequestOptions{Model: "test"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	var content string
+	var streamErr error
+	for chunk := range stream {
+		content += chunk.Delta
+		if chunk.Error != nil {
+			streamErr = chunk.Error
+		}
+	}
+	if content != "partial" {
+		t.Fatalf("content = %q, want partial", content)
+	}
+	if streamErr == nil || !strings.Contains(streamErr.Error(), "completion marker") {
+		t.Fatalf("expected missing completion marker error, got %v", streamErr)
+	}
+}
+
+func TestJSONModeWithoutSchemaUsesJSONObject(t *testing.T) {
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		var request map[string]any
+		if err := json.NewDecoder(r.Body).Decode(&request); err != nil {
+			t.Fatalf("decode request: %v", err)
+		}
+		format, ok := request["response_format"].(map[string]any)
+		if !ok || format["type"] != "json_object" {
+			t.Errorf("response_format = %#v, want json_object", request["response_format"])
+		}
+		if _, exists := format["json_schema"]; exists {
+			t.Error("request unexpectedly contains a JSON schema")
+		}
+		w.Header().Set("Content-Type", "application/json")
+		_, _ = w.Write([]byte(`{"model":"test","choices":[{"message":{"content":"{\"ok\":true}"}}]}`))
+	}))
+	defer server.Close()
+
+	p := New("test", "", server.URL, "", 10000, 1000, 500)
+	if _, err := p.Send(context.Background(), []provider.Message{{Role: "user", Content: "return json"}}, provider.RequestOptions{Model: "test", JSONMode: true}); err != nil {
+		t.Fatal(err)
+	}
+}
+
+func TestLocalProviderUsesCatalogBudgets(t *testing.T) {
+	p := New("ollama", "", "", "OLLAMA_API_KEY", 10000, 2200, 1800)
+	caps := provider.CapabilitiesOf(p)
+	if caps.MaxInputChars != 240000 || caps.MaxOutputTokens != 32768 || caps.JSONOutputTokens != 32768 {
+		t.Fatalf("ollama capabilities = %+v, want catalog context and output budgets", caps)
+	}
+}
