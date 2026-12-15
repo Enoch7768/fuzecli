@@ -67,3 +67,33 @@ func TestListModelsFiltersUnsafeAndDuplicateIDs(t *testing.T) {
 		t.Fatalf("models = %#v, want [real-model]", models)
 	}
 }
+
+func TestCatalogRuntimeProviderArchitectureHooks(t *testing.T) {
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("Content-Type", "application/json")
+		_, _ = w.Write([]byte(`{"data":[{"id":"model-a"},{"id":"model-b"}]}`))
+	}))
+	defer server.Close()
+
+	p := New("catalog-test", "", server.URL, "", 10000, 1000, 500)
+	health, err := p.(provider.HealthChecker).Health(context.Background())
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !health.Healthy || health.ModelCount != 2 || health.Provider != "catalog-test" {
+		t.Fatalf("unexpected health result: %#v", health)
+	}
+
+	estimate, err := p.(provider.RequestEstimator).Estimate([]provider.Message{{Role: "user", Content: "hello world"}}, provider.RequestOptions{MaxTokens: 400})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !estimate.Estimated || estimate.InputTokens <= 0 || estimate.MaxOutputTokens != 400 || estimate.Method != "provider capability profile" {
+		t.Fatalf("unexpected estimate: %#v", estimate)
+	}
+
+	normalized := p.(provider.ErrorNormalizer).NormalizeError(&provider.ProviderError{Kind: provider.ErrorRateLimited, Provider: "catalog-test", Message: "slow down"})
+	if !errors.Is(normalized, provider.ErrRateLimited) {
+		t.Fatalf("provider error was not normalized: %v", normalized)
+	}
+}
