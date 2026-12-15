@@ -79,6 +79,18 @@ func TestNativeProviderCapabilityProfiles(t *testing.T) {
 	}
 }
 
+func TestSupportsRequestAllowsSchemaCompatibilityFallback(t *testing.T) {
+	capabilities := Capabilities{StructuredOutput: true, JSONSchema: false}
+	opts := RequestOptions{JSONMode: true, JSONSchema: map[string]any{"type": "object"}}
+	if !SupportsRequest(capabilities, opts) {
+		t.Fatal("structured JSON request should be allowed so provider compatibility fallback can run")
+	}
+	opts.RequireJSONSchema = true
+	if SupportsRequest(capabilities, opts) {
+		t.Fatal("strict JSON schema requirement should be rejected when unsupported")
+	}
+}
+
 func TestSupportsRequestCapabilityRequirements(t *testing.T) {
 	full := Capabilities{
 		Streaming: true, StructuredOutput: true, JSONSchema: true, Tools: true,
