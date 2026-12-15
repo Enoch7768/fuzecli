@@ -16,6 +16,7 @@ The service binds to 127.0.0.1 by default; use cloudflared to expose it temporar
 from __future__ import annotations
 
 import argparse
+import hmac
 import importlib.util
 import json
 import os
@@ -61,7 +62,7 @@ def main() -> None:
     ensure_dependencies()
 
     import torch
-    from fastapi import FastAPI, HTTPException
+    from fastapi import FastAPI, Header, HTTPException
     from pydantic import BaseModel
     from transformers import AutoModelForCausalLM, AutoTokenizer, BitsAndBytesConfig
     import uvicorn
@@ -111,6 +112,15 @@ def main() -> None:
 
     app = FastAPI(title="FuzeAI OpenAI-compatible endpoint", docs_url=None, redoc_url=None)
     generation_lock = threading.Lock()
+    api_token = os.environ.get("FUZEAi_API_TOKEN", "").strip()
+    if not api_token:
+        api_token = secrets.token_urlsafe(32)
+        print("Generated FuzeAI API token (use it with aicli fuzeai connect --token):", api_token, flush=True)
+
+    def require_api_token(authorization: str | None) -> None:
+        scheme, separator, supplied = (authorization or "").partition(" ")
+        if not separator or scheme.lower() != "bearer" or not hmac.compare_digest(supplied.strip(), api_token):
+            raise HTTPException(status_code=401, detail="A valid FuzeAI bearer token is required.")
 
     class ChatRequest(BaseModel):
         model: str | None = None
@@ -128,7 +138,8 @@ def main() -> None:
         return {"status": "ok", "model": args.model}
 
     @app.get("/v1/models")
-    def models():
+    def models(authorization: str | None = Header(default=None)):
+        require_api_token(authorization)
         return {
             "object": "list",
             "data": [{
@@ -151,7 +162,8 @@ def main() -> None:
         return "" if content is None else str(content)
 
     @app.post("/v1/chat/completions")
-    def chat_completions(req: ChatRequest):
+    def chat_completions(req: ChatRequest, authorization: str | None = Header(default=None)):
+        require_api_token(authorization)
         if not req.messages:
             raise HTTPException(status_code=400, detail="messages must not be empty")
         if req.stream:
