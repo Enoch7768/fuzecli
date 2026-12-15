@@ -135,6 +135,10 @@ func TestParseChatPlanRejectsUnsafePaths(t *testing.T) {
 		`{"files":[{"path":"C:\\outside.txt","content":"x"}],"explanation":"x"}`,
 		`{"files":[{"path":"/outside.txt","content":"x"}],"explanation":"x"}`,
 		`{"files":[{"path":"   ","content":"x"}],"explanation":"x"}`,
+		`{"files":[{"path":"nested/..","content":"x"}],"explanation":"x"}`,
+		`{"files":[{"path":"nested/../outside.txt","content":"x"}],"explanation":"x"}`,
+		`{"files":[{"path":"nested\\..\\outside.txt","content":"x"}],"explanation":"x"}`,
+		`{"files":[{"path":"//server/share/file.txt","content":"x"}],"explanation":"x"}`,
 	} {
 		if _, err := ParseChatPlan(raw); err == nil {
 			t.Fatalf("unsafe path accepted: %s", raw)
