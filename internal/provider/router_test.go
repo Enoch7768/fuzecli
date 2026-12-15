@@ -69,6 +69,29 @@ func TestRegistryRouteFiltersCapabilities(t *testing.T) {
 	}
 }
 
+func TestRegistryRouteFiltersExpandedCapabilities(t *testing.T) {
+	registry := NewRegistry(
+		[]string{"chat-only", "audio-reasoning"},
+		map[string]string{"chat-only": "chat-model", "audio-reasoning": "audio-model"},
+		routingProvider{name: "chat-only", cap: Capabilities{Streaming: true, StructuredJSON: true, ListModels: true}},
+		routingProvider{name: "audio-reasoning", cap: Capabilities{Streaming: true, StructuredJSON: true, ListModels: true, Audio: true, Reasoning: true, Embeddings: true, PromptCaching: true, ContextCaching: true, ParallelToolCalls: true}},
+	)
+	decision, err := registry.Route(context.Background(), []Message{{Role: "user", Content: "transcribe and reason"}}, RoutingRequest{
+		RequireAudio: true,
+		RequireReasoning: true,
+		RequireEmbeddings: true,
+		RequirePromptCaching: true,
+		RequireContextCaching: true,
+		RequireParallelToolCalls: true,
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if decision.Provider != "audio-reasoning" {
+		t.Fatalf("expected audio/reasoning provider, got %q", decision.Provider)
+	}
+}
+
 func TestRegistryRouteSkipsUnavailableProvider(t *testing.T) {
 	registry := NewRegistry(
 		[]string{"first", "second"},
