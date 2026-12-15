@@ -72,6 +72,28 @@ class ModelRunComparisonTests(unittest.TestCase):
         source = Path(__file__).with_name("run_model_baseline.py").read_text(encoding="utf-8")
         ast.parse(source)
 
+    def test_baseline_runner_refuses_to_overwrite_task_dataset(self):
+        with tempfile.TemporaryDirectory() as temp:
+            tasks = Path(temp) / "tasks.jsonl"
+            tasks.write_text(json.dumps({"id": "task-1", "prompt": "hello"}) + "\n", encoding="utf-8")
+            before = tasks.read_bytes()
+            result = subprocess.run(
+                [
+                    sys.executable,
+                    str(Path(__file__).with_name("run_model_baseline.py")),
+                    "--tasks", str(tasks),
+                    "--model", "local/test-model",
+                    "--revision", "a" * 40,
+                    "--output", str(tasks),
+                ],
+                capture_output=True,
+                text=True,
+                check=False,
+            )
+            self.assertEqual(result.returncode, 2)
+            self.assertIn("must not overwrite", result.stderr)
+            self.assertEqual(tasks.read_bytes(), before)
+
     def test_adapter_artifact_fingerprint_changes_with_contents(self):
         import runpy
 
