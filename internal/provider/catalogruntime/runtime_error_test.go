@@ -14,7 +14,7 @@ func TestHTTPErrorClassification(t *testing.T) {
 		status int
 		kind provider.ErrorKind
 	}{
-		{http.StatusUnauthorized, provider.ErrorUnauthorized},
+		{http.StatusUnauthorized, provider.ErrorUnauthorized},\n\t\t{http.StatusPaymentRequired, provider.ErrorQuotaExceeded},
 		{http.StatusForbidden, provider.ErrorUnauthorized},
 		{http.StatusNotFound, provider.ErrorModelNotFound},
 		{http.StatusTooManyRequests, provider.ErrorRateLimited},
@@ -33,6 +33,15 @@ func TestHTTPErrorClassification(t *testing.T) {
 		}
 		if err.RetryAfter != 7 {
 			t.Fatalf("status %d: retry-after = %d, want 7", test.status, err.RetryAfter)
+		}
+	}
+}
+
+func TestHTTPErrorClassificationRecognizesQuotaAndBillingMessages(t *testing.T) {
+	for _, body := range []string{`{"error":{"code":"insufficient_quota"}}`, "Your quota has been exceeded", "Billing hard limit reached"} {
+		err := classifyHTTPError("test", http.StatusBadRequest, http.Header{}, []byte(body))
+		if err.Kind != provider.ErrorQuotaExceeded {
+			t.Fatalf("body %q: kind = %q, want quota_exceeded", body, err.Kind)
 		}
 	}
 }
