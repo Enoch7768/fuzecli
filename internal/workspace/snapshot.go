@@ -283,6 +283,9 @@ func (s *Store) RestoreSnapshot(snapshot string) ([]string, error) {
 	if !os.SameFile(info, opened) {
 		return nil, fmt.Errorf("snapshot archive changed while it was being opened")
 	}
+	if !opened.Mode().IsRegular() || opened.Size() > maxSnapshotArchiveSize {
+		return nil, fmt.Errorf("snapshot archive exceeds the %d-byte limit", maxSnapshotArchiveSize)
+	}
 	zr, err := zip.NewReader(file, opened.Size())
 	if err != nil {
 		return nil, err
