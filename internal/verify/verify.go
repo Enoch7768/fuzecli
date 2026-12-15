@@ -148,7 +148,7 @@ func run(root string, name string, args ...string) (Result, error) {
 	defer cancel()
 	cmd := exec.CommandContext(ctx, name, args...)
 	cmd.Dir = root
-	cmd.Env = verificationEnvironment(os.Environ())
+	cmd.Env = security.SubprocessEnvironment(os.Environ())
 	b, err := cmd.CombinedOutput()
 	out := strings.TrimSpace(string(b))
 	result := Result{Tool: name, Passed: err == nil, Output: out}
@@ -158,26 +158,6 @@ func run(root string, name string, args ...string) (Result, error) {
 		result.Output = strings.TrimSpace(out + "\nverification timed out")
 	}
 	return result, nil
-}
-
-func verificationEnvironment(environment []string) []string {
-	blocked := []string{"API_KEY", "APIKEY", "TOKEN", "SECRET", "PASSWORD", "PASSWD", "CREDENTIAL", "PRIVATE_KEY", "PRIVATEKEY", "BEARER", "AUTHORIZATION", "ACCESS_KEY", "CLIENT_SECRET", "COOKIE", "SESSION", "SSH_AUTH_SOCK", "SSH_AGENT_PID", "NPM_CONFIG_USERCONFIG", "PIP_CONFIG_FILE", "DOCKER_CONFIG", "KUBECONFIG", "GIT_ASKPASS"}
-	clean := make([]string, 0, len(environment))
-	for _, entry := range environment {
-		key, _, ok := strings.Cut(entry, "=")
-		if !ok { continue }
-		name := strings.ToUpper(strings.TrimSpace(key))
-		if name == "" { continue }
-		sensitive := false
-		for _, marker := range blocked {
-			if strings.Contains(name, marker) {
-				sensitive = true
-				break
-			}
-		}
-		if !sensitive { clean = append(clean, entry) }
-	}
-	return clean
 }
 
 func lintPHP(root string, touched []string) (Result, error) {
