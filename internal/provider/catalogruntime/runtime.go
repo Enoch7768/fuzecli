@@ -238,8 +238,10 @@ func (p *Provider) Stream(ctx context.Context, messages []provider.Message, opts
 				return
 			}
 			for _, choice := range event.Choices {
-				if choice.Delta.Content != "" && !sendStreamChunk(ctx, out, provider.StreamChunk{Delta: choice.Delta.Content}) {
-					return
+				if choice.Delta.Content != "" || choice.FinishReason != "" {
+					if !sendStreamChunk(ctx, out, provider.StreamChunk{Delta: choice.Delta.Content, FinishReason: choice.FinishReason}) {
+						return
+					}
 				}
 			}
 		}
