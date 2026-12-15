@@ -181,6 +181,17 @@ func (a *App) askOnce(
 	model string,
 	yes bool,
 ) (*generation.Plan, error) {
+	return a.askOnceValidated(ctx, prompt, providerName, model, yes, nil)
+}
+
+func (a *App) askOnceValidated(
+	ctx context.Context,
+	prompt,
+	providerName,
+	model string,
+	yes bool,
+	validatePlan func(generation.Plan) error,
+) (*generation.Plan, error) {
 	if a.Store == nil {
 		return nil, errors.New(
 			"workspace not initialized; run aicli init",
@@ -311,6 +322,29 @@ func (a *App) askOnce(
 		)
 	}
 
+	if validatePlan != nil {
+		if validationErr := validatePlan(plan); validationErr != nil {
+			fix := append(msgs, provider.Message{
+				Role: "user",
+				Content: "Your previous file plan did not satisfy the required batch. Correct it and return ONLY a complete JSON plan containing all and only the requested files. Validation error: " + validationErr.Error(),
+			})
+			corrected, correctionErr := a.Registry.Send(ctx, name, fix, provider.RequestOptions{
+				Model: mdl, Temperature: 0, MaxTokens: 16000, JSONMode: true,
+			})
+			if correctionErr != nil {
+				return nil, fmt.Errorf("file-plan validation correction failed: %w", correctionErr)
+			}
+			plan, err = generation.ParsePlan(corrected.Content)
+			if err != nil {
+				return nil, appDiagnosticError(err, corrected.Content, a.Config)
+			}
+			if validationErr = validatePlan(plan); validationErr != nil {
+				return nil, fmt.Errorf("model returned an incomplete or invalid file batch: %w", validationErr)
+			}
+			resp = corrected
+		}
+	}
+
 	if a.SafeMode {
 		for _, file := range plan.Files {
 			if file.Action == "delete" {
@@ -386,6 +420,11 @@ func (a *App) askOnce(
 		plan, err = generation.ParsePlan(resp.Content)
 		if err != nil {
 			return nil, err
+		}
+		if validatePlan != nil {
+			if validationErr := validatePlan(plan); validationErr != nil {
+				return nil, fmt.Errorf("verification repair returned an invalid file batch: %w", validationErr)
+			}
 		}
 		ui.Preview(plan, a.Store.Root)
 	}
@@ -591,12 +630,15 @@ func (a *App) AskPlanned(
 			batch,
 		)
 
-		plan, err := a.askOnce(
+		plan, err := a.askOnceValidated(
 			ctx,
 			batchPrompt,
 			providerName,
 			model,
 			yes,
+			func(candidate generation.Plan) error {
+				return generation.ValidateBatch(candidate, batch)
+			},
 		)
 		if err != nil {
 			return nil, fmt.Errorf(
