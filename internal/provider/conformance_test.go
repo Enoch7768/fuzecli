@@ -140,10 +140,10 @@ func TestProviderErrorClassification(t *testing.T) {
 }
 
 func TestRegistryUsesProviderContract(t *testing.T) {
-	p := conformanceProvider{name: "test"}
-	registry := NewRegistry([]string{"test"}, map[string]string{"test": "test-model"}, p)
+	p := conformanceProvider{name: "llamacpp"}
+	registry := NewRegistry([]string{"llamacpp"}, map[string]string{"llamacpp": "test-model"}, p)
 
-	response, err := registry.Send(context.Background(), "test", []Message{{Role: "user", Content: "hello"}}, RequestOptions{})
+	response, err := registry.Send(context.Background(), "llamacpp", []Message{{Role: "user", Content: "hello"}}, RequestOptions{})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -151,7 +151,7 @@ func TestRegistryUsesProviderContract(t *testing.T) {
 		t.Fatalf("response metadata = %#v", response)
 	}
 
-	stream, err := registry.Stream(context.Background(), "test", []Message{{Role: "user", Content: "hello"}}, RequestOptions{})
+	stream, err := registry.Stream(context.Background(), "llamacpp", []Message{{Role: "user", Content: "hello"}}, RequestOptions{})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -248,7 +248,7 @@ func TestRegistryFallbackHealthAndEstimate(t *testing.T) {
 }
 
 func TestRegistryStreamEventsEmitsNormalizedLifecycle(t *testing.T) {
-	p := conformanceProvider{name: "events"}
+	p := conformanceProvider{name: "llamacpp"}
 	registry := NewRegistry(nil, nil, p)
 	events, err := registry.StreamEvents(context.Background(), p.Name(), []Message{{Role: "user", Content: "hello"}}, RequestOptions{Model: "test-model"})
 	if err != nil {
@@ -332,7 +332,7 @@ func (p failingStreamConformanceProvider) Stream(ctx context.Context, messages [
 }
 
 func TestRegistryStreamEventsSurfacesNormalizedErrors(t *testing.T) {
-	p := failingStreamConformanceProvider{conformanceProvider{name: "failing-stream"}}
+	p := failingStreamConformanceProvider{conformanceProvider{name: "llamacpp"}}
 	registry := NewRegistry(nil, nil, p)
 	events, err := registry.StreamEvents(context.Background(), p.Name(), []Message{{Role: "user", Content: "hello"}}, RequestOptions{Model: "test-model"})
 	if err != nil {
