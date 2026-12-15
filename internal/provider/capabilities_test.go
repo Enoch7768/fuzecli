@@ -65,27 +65,25 @@ func TestSupportsRequest(t *testing.T) {
 }
 
 func TestNativeProviderCapabilityProfiles(t *testing.T) {
-	gemini := CapabilitiesOf(conformanceProvider{name: "gemini"})
-	if !gemini.JSONSchema || !gemini.Tools || !gemini.Vision || !gemini.Audio || !gemini.Reasoning || !gemini.Embeddings || !gemini.ContextCaching || !gemini.ParallelToolCalls {
-		t.Fatalf("Gemini profile is missing advertised capabilities: %#v", gemini)
-	}
-	openai := CapabilitiesOf(conformanceProvider{name: "openai"})
-	if !openai.JSONSchema || !openai.Tools || !openai.Vision || !openai.Audio || !openai.Reasoning || !openai.Embeddings || !openai.PromptCaching || !openai.ParallelToolCalls {
-		t.Fatalf("OpenAI profile is missing advertised capabilities: %#v", openai)
+	for _, name := range []string{"gemini", "openai", "groq", "llamacpp"} {
+		capabilities := CapabilitiesOf(conformanceProvider{name: name})
+		if !capabilities.Streaming || !capabilities.StructuredOutput || !capabilities.JSONSchema || !capabilities.ModelListing {
+			t.Fatalf("%s profile is missing wired capabilities: %#v", name, capabilities)
+		}
+		if capabilities.Tools || capabilities.Vision || capabilities.Audio || capabilities.Reasoning || capabilities.Embeddings || capabilities.PromptCaching || capabilities.ContextCaching || capabilities.ParallelToolCalls {
+			t.Fatalf("%s advertised a feature not represented by the current request contract: %#v", name, capabilities)
+		}
 	}
 	anthropic := CapabilitiesOf(conformanceProvider{name: "anthropic"})
-	if !anthropic.JSONSchema || !anthropic.Tools || !anthropic.Vision || !anthropic.Reasoning || !anthropic.PromptCaching || !anthropic.ContextCaching || !anthropic.ParallelToolCalls || anthropic.Audio || anthropic.Embeddings {
-		t.Fatalf("Anthropic profile is inaccurate: %#v", anthropic)
+	if anthropic.StructuredOutput || anthropic.JSONSchema || anthropic.Tools || anthropic.Vision || anthropic.Audio || anthropic.Embeddings {
+		t.Fatalf("Anthropic profile advertised unsupported request features: %#v", anthropic)
 	}
 }
 
-func TestCompatibleProviderCapabilityProfilesAreConservative(t *testing.T) {
-	capabilities := CapabilitiesOf(conformanceProvider{name: "openrouter"})
-	if !capabilities.Streaming || !capabilities.StructuredOutput || !capabilities.ModelListing {
-		t.Fatalf("compatible provider is missing baseline capabilities: %#v", capabilities)
-	}
-	if capabilities.Tools || capabilities.Vision || capabilities.Audio || capabilities.Reasoning || capabilities.Embeddings || capabilities.PromptCaching || capabilities.ContextCaching || capabilities.ParallelToolCalls {
-		t.Fatalf("compatible provider advertised unverified advanced capabilities: %#v", capabilities)
+func TestUnknownProviderCapabilitiesAreConservative(t *testing.T) {
+	capabilities := CapabilitiesOf(conformanceProvider{name: "unknown-custom-provider"})
+	if capabilities.Streaming || capabilities.StructuredOutput || capabilities.JSONSchema || capabilities.Tools || capabilities.Vision || capabilities.Audio || capabilities.Reasoning || capabilities.Embeddings || capabilities.ModelListing {
+		t.Fatalf("unknown provider advertised unverified capabilities: %#v", capabilities)
 	}
 }
 
