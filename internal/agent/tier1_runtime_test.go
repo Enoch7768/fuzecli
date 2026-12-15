@@ -2,7 +2,6 @@ package agent
 
 import (
 	"context"
-	"errors"
 	"net"
 	"net/http"
 	"net/http/httptest"
@@ -93,7 +92,7 @@ func TestHTTPToolDoesNotFollowLocalRedirectToRemoteHost(t *testing.T) {
 	defer server.Close()
 	runtime := ToolRuntime{}
 	_, err := runtime.httpRequest(context.Background(), map[string]any{"method": "GET", "url": server.URL})
-	if err == nil || !errors.Is(err, errors.Unwrap(err)) && err.Error() == "" {
-		t.Fatalf("remote redirect was not rejected: %v", err)
+	if err == nil {
+		t.Fatal("remote redirect was not rejected")
 	}
 }
