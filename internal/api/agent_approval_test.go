@@ -48,6 +48,36 @@ func TestToolRequestContainsOnlyDeletes(t *testing.T) {
 	}
 }
 
+func TestToolApprovalKeyMatchesCanonicalArgumentsOnly(t *testing.T) {
+	first, ok := toolApprovalKey("terminal.run", json.RawMessage(`{"executable":"go","args":["test","./..."]}`))
+	if !ok { t.Fatal("valid tool arguments were rejected") }
+	reordered, ok := toolApprovalKey("terminal.run", json.RawMessage(`{"args":["test","./..."],"executable":"go"}`))
+	if !ok || first != reordered { t.Fatal("equivalent JSON objects should produce the same approval key") }
+	changed, ok := toolApprovalKey("terminal.run", json.RawMessage(`{"executable":"go","args":["test","./internal/..."]}`))
+	if !ok || first == changed { t.Fatal("changing a command argument must require a new approval") }
+	otherTool, ok := toolApprovalKey("terminal.process", json.RawMessage(`{"executable":"go","args":["test","./..."]}`))
+	if !ok || first == otherTool { t.Fatal("approval must be scoped to the exact tool name") }
+}
+
+func TestToolApprovalKeyRejectsInvalidArguments(t *testing.T) {
+	for _, raw := range []string{"", "not-json", "[]", "null", `{"x":1} { "y":2 }`} {
+		if _, ok := toolApprovalKey("terminal.run", json.RawMessage(raw)); ok {
+			t.Errorf("invalid tool arguments were accepted: %q", raw)
+		}
+	}
+	if _, ok := toolApprovalKey(" ", json.RawMessage(`{}`)); ok {
+		t.Fatal("blank tool name was accepted")
+	}
+}
+
+func TestPendingToolApprovalsAreDeduplicatedByExactCall(t *testing.T) {
+	var pending []toolApprovalRequest
+	pending = appendPendingToolApproval(pending, "terminal.run", json.RawMessage(`{"executable":"go","args":["test"]}`))
+	pending = appendPendingToolApproval(pending, "terminal.run", json.RawMessage(`{"args":["test"],"executable":"go"}`))
+	pending = appendPendingToolApproval(pending, "terminal.run", json.RawMessage(`{"executable":"go","args":["vet"]}`))
+	if len(pending) != 2 { t.Fatalf("pending approvals = %d, want 2 distinct calls", len(pending)) }
+}
+
 func TestApprovalAllowlistCoversEveryMutationTool(t *testing.T) {
 	allowed := supportedApprovalToolNames()
 	cases := map[string]string{
