@@ -79,6 +79,29 @@ class DatasetAuditTests(unittest.TestCase):
         self.assertEqual(report["counts"]["schema_invalid"], 1)
         self.assertIn("message_0_unsupported_role", rejected[0])
 
+    def test_accepts_valid_structured_chat_and_edit_targets(self):
+        chat = {
+            "messages": [
+                {"role": "user", "content": "Say hello."},
+                {"role": "assistant", "content": json.dumps({"type": "chat", "response": "Hello.", "files": []})},
+            ],
+            "metadata": {},
+        }
+        edit = {
+            "messages": [
+                {"role": "user", "content": "Create a file."},
+                {"role": "assistant", "content": json.dumps({
+                    "type": "edit",
+                    "files": [{"path": "src/main.go", "action": "create", "content": "package main"}],
+                })},
+            ],
+            "metadata": {},
+        }
+        result, report, rejected, _ = self.run_audit([chat, edit])
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertEqual(report["counts"]["schema_valid"], 2)
+        self.assertEqual(rejected, [])
+
     def test_rejects_malformed_structured_edit_targets(self):
         row = {
             "messages": [
