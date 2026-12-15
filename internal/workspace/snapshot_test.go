@@ -28,7 +28,7 @@ func TestCreateAndRestoreSnapshotRoundTrip(t *testing.T) {
 	root := t.TempDir()
 	file := filepath.Join(root, "src", "main.go")
 	if err := os.MkdirAll(filepath.Dir(file), 0755); err != nil { t.Fatal(err) }
-	if err := os.WriteFile(file, []byte("original"), 0644); err != nil { t.Fatal(err) }
+	if err := os.WriteFile(file, []byte("original"), 0640); err != nil { t.Fatal(err) }
 	store := &Store{Root: root}
 	snapshot, err := store.CreateSnapshot([]string{"src/main.go"})
 	if err != nil { t.Fatal(err) }
@@ -39,6 +39,9 @@ func TestCreateAndRestoreSnapshotRoundTrip(t *testing.T) {
 	data, err := os.ReadFile(file)
 	if err != nil { t.Fatal(err) }
 	if string(data) != "original" { t.Fatalf("restored content = %q", data) }
+	info, err := os.Stat(file)
+	if err != nil { t.Fatal(err) }
+	if info.Mode().Perm() != 0640 { t.Fatalf("restored mode = %o, want 640", info.Mode().Perm()) }
 }
 
 func TestCreateSnapshotRejectsSymlinkedFilesAndParents(t *testing.T) {
