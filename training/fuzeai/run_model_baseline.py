@@ -26,6 +26,24 @@ def sha256(path: Path) -> str:
     return h.hexdigest()
 
 
+def artifact_sha256(path: Path) -> str:
+    if not path.exists():
+        raise ValueError(f"adapter artifact does not exist: {path}")
+    if path.is_file():
+        return sha256(path)
+    digest = hashlib.sha256()
+    files = sorted(item for item in path.rglob("*") if item.is_file() and not item.is_symlink())
+    if not files:
+        raise ValueError(f"adapter artifact directory is empty: {path}")
+    for item in files:
+        relative = item.relative_to(path).as_posix().encode("utf-8")
+        digest.update(relative + b"\0")
+        with item.open("rb") as stream:
+            for chunk in iter(lambda: stream.read(1024 * 1024), b""):
+                digest.update(chunk)
+    return digest.hexdigest()
+
+
 def read_tasks(path: Path) -> list[dict[str, Any]]:
     tasks: list[dict[str, Any]] = []
     seen: set[str] = set()
@@ -68,6 +86,11 @@ def main() -> int:
     if not tasks_path.is_file():
         parser.error(f"task file does not exist: {tasks_path}")
     tasks = read_tasks(tasks_path)
+    adapter_path = Path(args.adapter).expanduser().resolve() if args.adapter else None
+    try:
+        adapter_hash = artifact_sha256(adapter_path) if adapter_path else None
+    except ValueError as exc:
+        parser.error(str(exc))
 
     try:
         import torch
@@ -105,7 +128,7 @@ def main() -> int:
             from peft import PeftModel
         except ImportError as exc:
             raise SystemExit("Loading --adapter requires peft") from exc
-        model = PeftModel.from_pretrained(model, args.adapter)
+        model = PeftModel.from_pretrained(model, str(adapter_path))
     model.eval()
 
     args.output.parent.mkdir(parents=True, exist_ok=True)
@@ -123,7 +146,7 @@ def main() -> int:
         "model": args.model,
         "revision": args.revision,
         "system_prompt": "You are FuzeAI, a practical coding assistant. Provide clear and secure solutions, state important assumptions, and never claim code was executed unless it actually was.",
-        "adapter": args.adapter,
+        "adapter": str(adapter_path) if adapter_path else None,\n        "adapter_sha256": adapter_hash,
         "tasks_path": str(tasks_path),
         "tasks_sha256": sha256(tasks_path),
         "task_count": len(tasks),
