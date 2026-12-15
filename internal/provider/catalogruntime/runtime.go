@@ -10,6 +10,7 @@ import (
 	"os"
 	"strings"
 	"time"
+	"unicode/utf8"
 
 	"github.com/Enoch7768/fuzecli/internal/provider"
 )
@@ -56,6 +57,48 @@ func New(name, apiKey, baseURL, env string, maxInput, maxOutput, jsonOutput int)
 }
 
 func (p *Provider) Name() string { return p.name }
+
+func (p *Provider) Health(ctx context.Context) (provider.HealthStatus, error) {
+	started := time.Now()
+	models, err := p.ListModels(ctx)
+	status := provider.HealthStatus{
+		Provider: p.name,
+		CheckedAt: time.Now(),
+		Latency: time.Since(started),
+		ModelCount: len(models),
+		Healthy: err == nil,
+		Message: "checked through model discovery",
+	}
+	if err != nil {
+		status.Message = err.Error()
+		return status, p.NormalizeError(err)
+	}
+	return status, nil
+}
+
+func (p *Provider) Estimate(messages []provider.Message, opts provider.RequestOptions) (provider.RequestEstimate, error) {
+	characters := 0
+	for _, message := range messages {
+		characters += utf8.RuneCountInString(message.Role) + utf8.RuneCountInString(message.Content)
+	}
+	inputTokens := (characters + 3) / 4
+	inputTokens += len(messages) * 4
+	maxOutput := opts.MaxTokens
+	if maxOutput <= 0 || (p.maxOutput > 0 && maxOutput > p.maxOutput) {
+		maxOutput = p.maxOutput
+	}
+	return provider.RequestEstimate{
+		InputTokens: inputTokens,
+		MaxOutputTokens: maxOutput,
+		TotalTokens: inputTokens + maxOutput,
+		Estimated: true,
+		Method: "provider capability profile",
+	}, nil
+}
+
+func (p *Provider) NormalizeError(err error) error {
+	return provider.ClassifyError(err)
+}
 
 func (p *Provider) Capabilities() provider.Capabilities {
 	return provider.Capabilities{
