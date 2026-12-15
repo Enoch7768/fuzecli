@@ -15,6 +15,7 @@ type compatibleSpec struct {
 	MaxInputChars    int
 	MaxOutputTokens  int
 	JSONOutputTokens int
+	Capabilities     Capabilities
 }
 
 type configuredProvider struct {
@@ -128,27 +129,61 @@ func NewAllCompatibleProviders(resolve func(string) (string, string)) []Provider
 }
 
 func ProviderPolicy(name string) compatibleSpec {
-	// These are native providers implemented in this repository rather than
-	// entries in compatibleCatalog. Their old fallback budget of 16k characters
-	// silently truncated large workspaces and made structured JSON responses hit
-	// the output ceiling too early. Current Gemini Flash models support very large context windows
-	// window, so keep a large local budget and let the provider API enforce its
-	// real model limit. The character budget is deliberately below that token
-	// ceiling to leave room for system instructions and conversation history.
-	switch strings.ToLower(strings.TrimSpace(name)) {
+	name = strings.ToLower(strings.TrimSpace(name))
+	base := Capabilities{
+		Streaming: true,
+		StructuredOutput: true,
+		StructuredJSON: true,
+		ModelListing: true,
+		ListModels: true,
+	}
+	switch name {
 	case "gemini":
-		return compatibleSpec{Name: name, MinInterval: 2 * time.Second, MaxInputChars: 900000, MaxOutputTokens: 32768, JSONOutputTokens: 32768}
+		base.JSONSchema = true
+		base.Tools = true
+		base.ToolCalling = true
+		base.Vision = true
+		base.Audio = true
+		base.Reasoning = true
+		base.Embeddings = true
+		base.ContextCaching = true
+		base.ParallelToolCalls = true
+		return compatibleSpec{Name: name, MinInterval: 2 * time.Second, MaxInputChars: 900000, MaxOutputTokens: 32768, JSONOutputTokens: 32768, Capabilities: base}
 	case "openai":
-		return compatibleSpec{Name: name, MinInterval: 2 * time.Second, MaxInputChars: 400000, MaxOutputTokens: 16000, JSONOutputTokens: 16000}
+		base.JSONSchema = true
+		base.Tools = true
+		base.ToolCalling = true
+		base.Vision = true
+		base.Audio = true
+		base.Reasoning = true
+		base.Embeddings = true
+		base.PromptCaching = true
+		base.ParallelToolCalls = true
+		return compatibleSpec{Name: name, MinInterval: 2 * time.Second, MaxInputChars: 400000, MaxOutputTokens: 16000, JSONOutputTokens: 16000, Capabilities: base}
 	case "anthropic":
-		return compatibleSpec{Name: name, MinInterval: 2 * time.Second, MaxInputChars: 600000, MaxOutputTokens: 16000, JSONOutputTokens: 16000}
+		base.JSONSchema = true
+		base.Tools = true
+		base.ToolCalling = true
+		base.Vision = true
+		base.Reasoning = true
+		base.PromptCaching = true
+		base.ContextCaching = true
+		base.ParallelToolCalls = true
+		return compatibleSpec{Name: name, MinInterval: 2 * time.Second, MaxInputChars: 600000, MaxOutputTokens: 16000, JSONOutputTokens: 16000, Capabilities: base}
 	case "groq":
-		return compatibleSpec{Name: name, MinInterval: 2 * time.Second, MaxInputChars: 120000, MaxOutputTokens: 16000, JSONOutputTokens: 16000}
+		base.JSONSchema = true
+		base.Tools = true
+		base.ToolCalling = true
+		base.Vision = true
+		base.Reasoning = true
+		base.ParallelToolCalls = true
+		return compatibleSpec{Name: name, MinInterval: 2 * time.Second, MaxInputChars: 120000, MaxOutputTokens: 16000, JSONOutputTokens: 16000, Capabilities: base}
 	case "llamacpp":
-		return compatibleSpec{Name: name, MinInterval: 500 * time.Millisecond, MaxInputChars: 240000, MaxOutputTokens: 32768, JSONOutputTokens: 32768}
+		return compatibleSpec{Name: name, MinInterval: 500 * time.Millisecond, MaxInputChars: 240000, MaxOutputTokens: 32768, JSONOutputTokens: 32768, Capabilities: base}
 	}
 	if spec, ok := compatibleSpecFor(name); ok {
+		spec.Capabilities = base
 		return spec
 	}
-	return compatibleSpec{Name: name, MinInterval: 3 * time.Second, MaxInputChars: 16000, MaxOutputTokens: 2600, JSONOutputTokens: 2000}
+	return compatibleSpec{Name: name, MinInterval: 3 * time.Second, MaxInputChars: 16000, MaxOutputTokens: 2600, JSONOutputTokens: 2000, Capabilities: base}
 }
