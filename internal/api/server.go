@@ -145,7 +145,7 @@ func (s *Server) origin(next http.Handler) http.Handler {
 			writeError(w, http.StatusForbidden, "browser origin is required")
 			return
 		}
-		if !isAllowedBrowserOrigin(origin) {
+		if !isAllowedBrowserOrigin(origin) || !browserOriginMatchesHost(origin, r.Host) {
 			writeError(w, http.StatusForbidden, "origin not allowed")
 			return
 		}
@@ -153,9 +153,23 @@ func (s *Server) origin(next http.Handler) http.Handler {
 	})
 }
 
+func browserOriginMatchesHost(origin, requestHost string) bool {
+	parsedOrigin, err := url.Parse(origin)
+	if err != nil { return false }
+	parsedRequest, err := url.Parse("http://" + strings.TrimSpace(requestHost))
+	if err != nil || parsedRequest.Host == "" || parsedRequest.User != nil || parsedRequest.Path != "" || parsedRequest.RawQuery != "" || parsedRequest.Fragment != "" {
+		return false
+	}
+	originPort := parsedOrigin.Port()
+	if originPort == "" { originPort = "80" }
+	requestPort := parsedRequest.Port()
+	if requestPort == "" { requestPort = "80" }
+	return strings.EqualFold(parsedOrigin.Hostname(), parsedRequest.Hostname()) && originPort == requestPort
+}
+
 func isAllowedBrowserOrigin(origin string) bool {
 	parsed, err := url.Parse(origin)
-	if err != nil || parsed.Opaque != "" || parsed.User != nil || parsed.RawQuery != "" || parsed.Fragment != "" || parsed.Path != "" {
+	if err != nil || parsed.Opaque != "" || parsed.User != nil || parsed.RawQuery != "" || parsed.ForceQuery || parsed.Fragment != "" || parsed.RawFragment != "" || parsed.Path != "" || parsed.RawPath != "" {
 		return false
 	}
 	if !strings.EqualFold(parsed.Scheme, "http") || parsed.Host == "" {
