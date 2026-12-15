@@ -78,6 +78,25 @@ func TestPendingToolApprovalsAreDeduplicatedByExactCall(t *testing.T) {
 	if len(pending) != 2 { t.Fatalf("pending approvals = %d, want 2 distinct calls", len(pending)) }
 }
 
+func TestToolApprovalIsConsumedAfterOneExactCall(t *testing.T) {
+	arguments := json.RawMessage(`{"executable":"go","args":["test","./..."]}`)
+	key, ok := toolApprovalKey("terminal.run", arguments)
+	if !ok { t.Fatal("valid approval key was rejected") }
+	approved := map[string]bool{key: true}
+	if !consumeToolApproval(approved, "terminal.run", arguments) { t.Fatal("exact approved call was not authorized") }
+	if consumeToolApproval(approved, "terminal.run", arguments) { t.Fatal("one-shot approval authorized the same call twice") }
+	if consumeToolApproval(approved, "terminal.run", json.RawMessage(`{"executable":"go","args":["vet","./..."]}`)) { t.Fatal("approval authorized changed arguments") }
+}
+
+func TestDeletionApprovalsAreConsumedPerExactPath(t *testing.T) {
+	approved := map[string]bool{"src/file.go": true}
+	missing := consumeWorkspaceDeletionApprovals(approved, []string{"src\\file.go"})
+	if len(missing) != 0 { t.Fatalf("approved path was rejected: %v", missing) }
+	if len(approved) != 0 { t.Fatalf("deletion approval was not consumed: %#v", approved) }
+	missing = consumeWorkspaceDeletionApprovals(approved, []string{"src/file.go"})
+	if !reflect.DeepEqual(missing, []string{"src/file.go"}) { t.Fatalf("repeated deletion approval missing paths = %#v", missing) }
+}
+
 func TestApprovalAllowlistCoversEveryMutationTool(t *testing.T) {
 	allowed := supportedApprovalToolNames()
 	cases := map[string]string{
