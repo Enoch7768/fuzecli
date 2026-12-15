@@ -1,6 +1,6 @@
 # FuzeAI — Phase 1 parser and integration audit
 
-**Status:** audit completed from the current `main` source; baseline test run was recorded separately on 2026-10-16. This document is an implementation audit, not a claim that tests were rerun in this environment.
+**Status:** parser-contract fixes are implemented and verified by GitHub Actions. The full training-dataset audit and live-model baselines remain outstanding.
 
 ## Scope inspected
 
@@ -29,10 +29,10 @@
 
 ### Issues to track before fine-tuning
 
-- **Whitespace-only paths:** `validateChatFile` checks `file.Path == ""` rather than rejecting `strings.TrimSpace(file.Path) == ""`. The workspace resolver still constrains paths, but the parser should reject this malformed file entry early and explicitly.
-- **Protocol/type mismatch:** the schema advertises `chat`, `edit`, `command`, `analysis`, `error`, and `progress`, while `normalizeChatResponseEnvelope` normalizes all non-edit aliases to `chat`. The first FuzeAI release should train only the response types the application actually consumes; broader protocol types need a separate, explicit integration decision.
+- **Whitespace-only and traversal paths — addressed:** `validateChatFile` rejects whitespace-only paths, absolute/volume paths, NUL bytes, and every `..` path component after normalizing Windows separators. Regression cases cover nested traversal and UNC paths. `Resolve` independently enforces workspace containment and symlink checks.
+- **Protocol/type mismatch — addressed at the chat boundary:** `ChatResponseSchema` now advertises only `chat` and `edit`. Known chat/edit aliases are normalized, while explicit `command`, `analysis`, `error`, `progress`, and unknown types are rejected rather than silently converted to chat. The broader `fuze-response-v1` protocol remains a separate contract and is not implicitly accepted by the chat parser.
 - **Validation layers differ:** `ValidateProtocolResponse` checks required fields and edit actions but does not validate workspace paths. It must not be treated as a substitute for `ToPlan`, `Resolve`, or the existing transactional apply path.
-- **Permissive schema:** `ChatResponseSchema` allows additional properties and has no required fields. Runtime parsing does reject empty/invalid responses, but training data should still teach complete, minimal envelopes and tests must exercise missing/empty fields.
+- **Schema compatibility:** `ChatResponseSchema` now requires the top-level response `type` and each file entry's `path`. Additional properties remain allowed for provider/model compatibility, and unknown fields are ignored by the Go decoder. The schema is therefore stricter about essential structure but is not a closed-world schema.
 - **Data-quality risk:** prior Git-history edit candidates were structurally valid, but their explanations were generic. Structural validity alone is not a quality label. Do not treat those examples as verified demonstrations until each candidate has meaningful task context and, where possible, a test/verification result.
 
 ## Phase 1 decision
@@ -46,11 +46,11 @@ Do not train it to authorize shell execution, bypass verification, choose arbitr
 
 ## Required next actions
 
-1. Add regression tests for whitespace-only paths and for the response-type normalization contract.
-2. Build a dataset validator that checks JSONL shape, role ordering, duplicate examples, response JSON validity, allowed response types, file actions, path safety, and train/validation/test leakage.
-3. Create a clean, project-separated holdout set before training.
-4. Run the same deterministic evaluation tasks against the base model and each adapter checkpoint.
-5. Begin QLoRA only after the dataset validator and baseline evaluation are reproducible.
+1. [x] Add regression tests for whitespace-only paths, traversal paths, supported response types, and schema requirements. Verified by the essential CI run for commit `6d078b5b00b4af38dfb3cc3c45ec272bc5eb9988` (run [49576800456](https://github.com/Enoch7768/fuzecli/actions/runs/49576800456)).
+2. [ ] Extend the dataset validator beyond JSONL shape, supported roles, exact duplicates, and heuristic review flags. It still needs assistant-target JSON validation, edit action/path checks, and cross-split/project leakage checks.
+3. [ ] Create a clean, project-separated holdout set before training.
+4. [ ] Run the same deterministic evaluation tasks against the base model and each adapter checkpoint.
+5. [ ] Begin QLoRA only after the full dataset validator and baseline evaluation are reproducible.
 
 ## Baseline reference
 
