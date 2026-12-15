@@ -79,6 +79,16 @@ func TestNativeProviderCapabilityProfiles(t *testing.T) {
 	}
 }
 
+func TestCompatibleProviderCapabilityProfilesAreConservative(t *testing.T) {
+	capabilities := CapabilitiesOf(conformanceProvider{name: "openrouter"})
+	if !capabilities.Streaming || !capabilities.StructuredOutput || !capabilities.ModelListing {
+		t.Fatalf("compatible provider is missing baseline capabilities: %#v", capabilities)
+	}
+	if capabilities.Tools || capabilities.Vision || capabilities.Audio || capabilities.Reasoning || capabilities.Embeddings || capabilities.PromptCaching || capabilities.ContextCaching || capabilities.ParallelToolCalls {
+		t.Fatalf("compatible provider advertised unverified advanced capabilities: %#v", capabilities)
+	}
+}
+
 func TestSupportsRequestAllowsSchemaCompatibilityFallback(t *testing.T) {
 	capabilities := Capabilities{StructuredOutput: true, JSONSchema: false}
 	opts := RequestOptions{JSONMode: true, JSONSchema: map[string]any{"type": "object"}}
