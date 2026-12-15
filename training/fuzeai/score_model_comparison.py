@@ -19,6 +19,8 @@ def score_model(tasks: list[dict[str, Any]], model_key: str) -> dict[str, Any]:
     categories: dict[str, dict[str, int]] = defaultdict(lambda: {"tasks": 0, "passed_tasks": 0, "criteria": 0, "passed_criteria": 0})
 
     for task in tasks:
+        if not isinstance(task, dict):
+            raise ValueError(f"invalid task entry in {model_key} comparison")
         rubric = task.get("rubric")
         result = task.get(model_key)
         if not isinstance(rubric, list) or not rubric or not isinstance(result, dict):
@@ -80,6 +82,8 @@ def main() -> int:
         tasks = report.get("tasks")
         if not isinstance(tasks, list) or not tasks:
             raise ValueError("comparison has no tasks")
+        if not isinstance(report.get("summary", {}), dict):
+            raise ValueError("comparison summary must be an object")
         base_scores = score_model(tasks, "base")
         adapter_scores = score_model(tasks, "adapter")
     except (OSError, json.JSONDecodeError, ValueError, TypeError) as exc:
