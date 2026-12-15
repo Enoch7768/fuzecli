@@ -109,8 +109,8 @@ func New(c config.Config) []provider.Provider {
 		novelai.New(p("novelai").APIKey, p("novelai").BaseURL),
 		togetherai.New(p("togetherai").APIKey, p("togetherai").BaseURL),
 		openaicompatible.New(p("openai-compatible").APIKey, p("openai-compatible").BaseURL),
-		custom1.New(p("custom1").APIKey, p("custom1").BaseURL),
-		custom2.New(p("custom2").APIKey, p("custom2").BaseURL),
-		custom3.New(p("custom3").APIKey, p("custom3").BaseURL),
+		custom1.New(p("custom-1").APIKey, p("custom-1").BaseURL),
+		custom2.New(p("custom-2").APIKey, p("custom-2").BaseURL),
+		custom3.New(p("custom-3").APIKey, p("custom-3").BaseURL),
 	}
 }
