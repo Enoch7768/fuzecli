@@ -92,7 +92,7 @@ func (s *Server) agentRun(w http.ResponseWriter, r *http.Request) {
 		return nil
 	})
 	if len(pendingApprovals)>0||len(pendingDeletions)>0 {
-		writeJSON(w,http.StatusOK,agentRunResponse{Content:"This task needs your approval before FuzeCLI can continue.",Steps:result.Steps,ToolCalls:result.ToolCalls,Provider:providerName,Model:model,PendingApprovals:uniqueStrings(pendingApprovals),PendingDeletions:uniqueStrings(pendingDeletions)})
+		writeJSON(w,http.StatusOK,agentRunResponse{Content:"This task needs your approval before FuzeCLI can continue.",Steps:result.Steps,ToolCalls:result.ToolCalls,Provider:providerName,Model:model,PendingApprovals:pendingApprovals,PendingDeletions:uniqueStrings(pendingDeletions)})
 		return
 	}
 	if err!=nil{
@@ -114,7 +114,7 @@ func (s *Server) agentRun(w http.ResponseWriter, r *http.Request) {
 	_ = a.Store.AddMessage(provider.Message{Role:"user",Content:req.Prompt})
 	_ = a.Store.AddMessage(provider.Message{Role:"assistant",Content:result.Response})
 	s.service.emitEvent(StudioEvent{RequestID:requestID,Type:"generation.completed",Phase:"complete",Message:"Agent finished",Provider:providerName,Model:model,Percent:100})
-	writeJSON(w,http.StatusOK,agentRunResponse{Content:result.Response,Steps:result.Steps,ToolCalls:result.ToolCalls,Provider:providerName,Model:model,WrittenFiles:written,Applied:len(written)>0,PendingApprovals:uniqueStrings(pendingApprovals)})
+	writeJSON(w,http.StatusOK,agentRunResponse{Content:result.Response,Steps:result.Steps,ToolCalls:result.ToolCalls,Provider:providerName,Model:model,WrittenFiles:written,Applied:len(written)>0,PendingApprovals:pendingApprovals})
 }
 
 func appendPendingToolApproval(values []toolApprovalRequest, name string, raw json.RawMessage) []toolApprovalRequest {
