@@ -121,7 +121,7 @@ def validate_edit_files(files: Any) -> list[str]:
         action = item.get("action", item.get("operation", "modify"))
         if not isinstance(action, str) or action not in {"create", "modify", "delete"}:
             errors.append(f"assistant_target_file_{index}_invalid_action")
-        if action in {"create", "modify"} and "content" not in item and "code" not in item:
+        if isinstance(action, str) and action in {"create", "modify"} and "content" not in item and "code" not in item:
             errors.append(f"assistant_target_file_{index}_missing_content")
         content = item.get("content", item.get("code", ""))
         if not isinstance(content, str):
