@@ -6,6 +6,8 @@ import (
 	"path/filepath"
 	"strings"
 	"testing"
+
+	"github.com/Enoch7768/fuzecli/internal/security"
 )
 
 func TestVerificationEnvironmentRemovesCredentialVariables(t *testing.T) {
@@ -21,7 +23,7 @@ func TestVerificationEnvironmentRemovesCredentialVariables(t *testing.T) {
 		"GOOGLE_APPLICATION_CREDENTIALS=/tmp/service-account.json",
 		"SSH_AUTH_SOCK=/tmp/agent.sock",
 	}
-	got := verificationEnvironment(input)
+	got := security.SubprocessEnvironment(input)
 	want := []string{"PATH=/usr/bin", "HOME=/home/user", "APP_ENV=test"}
 	if strings.Join(got, "\n") != strings.Join(want, "\n") {
 		t.Fatalf("verificationEnvironment() = %#v, want %#v", got, want)
