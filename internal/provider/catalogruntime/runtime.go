@@ -142,6 +142,7 @@ func (p *Provider) Send(ctx context.Context, messages []provider.Message, opts p
 			Message struct {
 				Content string `json:"content"`
 			} `json:"message"`
+			FinishReason string `json:"finish_reason"`
 		} `json:"choices"`
 		Usage provider.Usage `json:"usage"`
 	}
@@ -153,7 +154,7 @@ func (p *Provider) Send(ctx context.Context, messages []provider.Message, opts p
 	}
 	return &provider.Response{
 		Content: response.Choices[0].Message.Content,
-		Model: response.Model, ProviderName: p.name, Usage: response.Usage,
+		Model: response.Model, ProviderName: p.name, FinishReason: response.Choices[0].FinishReason, Usage: response.Usage,
 	}, nil
 }
 
@@ -229,6 +230,7 @@ func (p *Provider) Stream(ctx context.Context, messages []provider.Message, opts
 					Delta struct {
 						Content string `json:"content"`
 					} `json:"delta"`
+					FinishReason string `json:"finish_reason"`
 				} `json:"choices"`
 			}
 			if err := json.Unmarshal([]byte(payload), &event); err != nil {
