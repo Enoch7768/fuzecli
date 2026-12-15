@@ -42,10 +42,17 @@ func fuzeAICommand(args []string) error {
 	case "start", "run":
 		return startFuzeAI(args[1:])
 	case "connect":
-		if len(args) != 2 {
-			return fmt.Errorf("usage: aicli fuzeai connect https://YOUR-TUNNEL.trycloudflare.com")
+		if len(args) != 2 && len(args) != 4 {
+			return fmt.Errorf("usage: aicli fuzeai connect https://YOUR-TUNNEL.trycloudflare.com [--token TOKEN]")
 		}
-		return connectFuzeAI(args[1])
+		token := ""
+		if len(args) == 4 {
+			if args[2] != "--token" {
+				return fmt.Errorf("expected --token before the remote endpoint token")
+			}
+			token = args[3]
+		}
+		return connectFuzeAIWithToken(args[1], token)
 	case "disconnect":
 		if len(args) != 1 {
 			return fmt.Errorf("usage: aicli fuzeai disconnect")
@@ -101,6 +108,7 @@ func configureFuzeAI() error {
 		local.BaseURL = fuzeAIURL
 	}
 	local.DefaultModel = fuzeAIModel
+	local.APIKey = ""
 	cfg.Providers["llamacpp"] = local
 	cfg.DefaultProvider = "llamacpp"
 	if err := config.Save(cfg); err != nil {
@@ -161,6 +169,7 @@ func startFuzeAI(args []string) error {
 		local.DefaultModel = fuzeAIModel
 	}
 	local.BaseURL = endpoint
+	local.APIKey = ""
 	cfg.Providers["llamacpp"] = local
 	if err := config.Save(cfg); err != nil {
 		return err
@@ -199,6 +208,14 @@ func startFuzeAI(args []string) error {
 }
 
 func connectFuzeAI(rawURL string) error {
+	return connectFuzeAIWithToken(rawURL, "")
+}
+
+func connectFuzeAIWithToken(rawURL, apiToken string) error {
+	apiToken = strings.TrimSpace(apiToken)
+	if strings.ContainsAny(apiToken, "\r\n") {
+		return fmt.Errorf("FuzeAI API token must be a single-line value")
+	}
 	parsed, err := url.Parse(strings.TrimSpace(rawURL))
 	if err != nil || parsed.Scheme != "https" || parsed.Host == "" || parsed.User != nil || parsed.RawQuery != "" || parsed.Fragment != "" {
 		return fmt.Errorf("endpoint must be a clean HTTPS URL, for example https://your-name.trycloudflare.com")
@@ -217,6 +234,7 @@ func connectFuzeAI(rawURL string) error {
 	local := cfg.Providers["llamacpp"]
 	local.DefaultModel = fuzeAIRemoteModel
 	local.BaseURL = endpoint + "/v1"
+	local.APIKey = apiToken
 	cfg.Providers["llamacpp"] = local
 	cfg.DefaultProvider = "llamacpp"
 	if err := config.Save(cfg); err != nil {
@@ -225,7 +243,11 @@ func connectFuzeAI(rawURL string) error {
 	fmt.Println("FuzeAI remote Hugging Face model endpoint configured.")
 	fmt.Printf("  Model:    %s\n  Endpoint: %s\n", local.DefaultModel, local.BaseURL)
 	fmt.Println("Run 'aicli fuzeai status' to test it, then 'aicli chat' in your project.")
-	fmt.Println("No model API key is configured. Keep this tunnel URL private: anyone who obtains it may use the model.")
+	if apiToken == "" {
+		fmt.Println("No API token is configured. Keep this tunnel URL private: anyone who obtains it may use the model.")
+	} else {
+		fmt.Println("Bearer-token authentication is configured for the remote endpoint.")
+	}
 	return nil
 }
 
@@ -237,6 +259,7 @@ func disconnectFuzeAI() error {
 	local := cfg.Providers["llamacpp"]
 	local.DefaultModel = fuzeAIModel
 	local.BaseURL = fuzeAIURL
+	local.APIKey = ""
 	cfg.Providers["llamacpp"] = local
 	cfg.DefaultProvider = "llamacpp"
 	if err := config.Save(cfg); err != nil {
@@ -258,7 +281,7 @@ func isPublicHTTPSHost(host string) bool {
 	return strings.Contains(host, ".")
 }
 
-func remoteServerResponds(endpoint string) (bool, error) {
+func remoteServerResponds(endpoint, apiToken string) (bool, error) {
 	parsed, err := url.Parse(strings.TrimRight(endpoint, "/"))
 	if err != nil || parsed.Scheme != "https" || parsed.Host == "" || !isPublicHTTPSHost(parsed.Hostname()) {
 		return false, fmt.Errorf("remote FuzeAI endpoint must be a public HTTPS URL")
@@ -273,6 +296,9 @@ func remoteServerResponds(endpoint string) (bool, error) {
 	req, err := http.NewRequestWithContext(ctx, http.MethodGet, modelsURL, nil)
 	if err != nil {
 		return false, err
+	}
+	if apiToken != "" {
+		req.Header.Set("Authorization", "Bearer "+apiToken)
 	}
 	resp, err := (&http.Client{Timeout: 8 * time.Second}).Do(req)
 	if err != nil {
@@ -303,7 +329,7 @@ func fuzeAIStatus() error {
 
 	var running bool
 	if parsed, parseErr := url.Parse(endpoint); parseErr == nil && parsed.Scheme == "https" && !isLocalHost(parsed.Hostname()) {
-		running, err = remoteServerResponds(endpoint)
+		running, err = remoteServerResponds(endpoint, local.APIKey)
 	} else {
 		running, err = serverResponds(endpoint)
 	}
