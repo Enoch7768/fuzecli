@@ -117,12 +117,16 @@ func (p *Provider) Send(ctx context.Context, messages []provider.Message, opts p
 		"temperature": opts.Temperature, "max_tokens": opts.MaxTokens,
 	}
 	if opts.JSONMode {
-		payload["response_format"] = map[string]any{
-			"type": "json_schema",
-			"json_schema": map[string]any{
-				"name": "fuzecli_response", "strict": opts.JSONSchemaStrict,
-				"schema": opts.JSONSchema,
-			},
+		if opts.JSONSchema != nil {
+			payload["response_format"] = map[string]any{
+				"type": "json_schema",
+				"json_schema": map[string]any{
+					"name": "fuzecli_response", "strict": opts.JSONSchemaStrict,
+					"schema": opts.JSONSchema,
+				},
+			}
+		} else {
+			payload["response_format"] = map[string]any{"type": "json_object"}
 		}
 	}
 	body, status, headers, err := p.call(ctx, payload)
@@ -166,12 +170,16 @@ func (p *Provider) Stream(ctx context.Context, messages []provider.Message, opts
 		"max_tokens": opts.MaxTokens, "stream": true,
 	}
 	if opts.JSONMode {
-		payload["response_format"] = map[string]any{
-			"type": "json_schema",
-			"json_schema": map[string]any{
-				"name": "fuzecli_response", "strict": opts.JSONSchemaStrict,
-				"schema": opts.JSONSchema,
-			},
+		if opts.JSONSchema != nil {
+			payload["response_format"] = map[string]any{
+				"type": "json_schema",
+				"json_schema": map[string]any{
+					"name": "fuzecli_response", "strict": opts.JSONSchemaStrict,
+					"schema": opts.JSONSchema,
+				},
+			}
+		} else {
+			payload["response_format"] = map[string]any{"type": "json_object"}
 		}
 	}
 	data, err := json.Marshal(payload)
