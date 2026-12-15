@@ -266,7 +266,7 @@ func TestRegistryStreamEventsEmitsNormalizedLifecycle(t *testing.T) {
 			t.Fatal(event.Error)
 		}
 	}
-	want := []StreamEventType{EventMessageStart, EventContentDelta, EventMessageDone}
+	want := []StreamEventType{EventMessageStart, EventContentDelta, EventUsage, EventMessageDone}
 	if len(got) != len(want) {
 		t.Fatalf("event sequence = %#v, want %#v", got, want)
 	}
