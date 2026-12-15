@@ -143,7 +143,7 @@ async function runAgentWithApproval(body,requestOptions={}){
   let result=await api("/v1/agent/run",{method:"POST",...requestOptions,body:JSON.stringify(body)});
   for(let attempt=0;attempt<6;attempt++){
     const deletions=[...new Set(result.pending_deletions||[])];
-    const names=[...new Set(result.pending_approvals||[])];
+    const calls=result.pending_approvals||[];
     let changed=false;
     if(deletions.length){
       const prompt="FuzeCLI is asking permission to permanently delete these workspace paths:\n\n"+deletions.map(p=>"• "+p).join("\n")+"\n\nOnly these exact paths are approved. Continue? This may permanently remove files.";
@@ -156,9 +156,13 @@ async function runAgentWithApproval(body,requestOptions={}){
       body.approved_deletions=[...new Set([...(body.approved_deletions||[]),...deletions])];
       changed=true;
     }
-    if(names.length){
-      if(!confirm("FuzeCLI requests permission to perform these actions:\n\n"+names.map(n=>"• "+n).join("\n")+"\n\nApprove and continue?"))break;
-      body.approved_tools=[...new Set([...(body.approved_tools||[]),...names])];
+    if(calls.length){
+      const details=calls.map(call=>"Tool: "+call.tool+"\nArguments:\n"+JSON.stringify(call.arguments,null,2)).join("\n\n");
+      if(!confirm("FuzeCLI requests permission to perform these exact actions:\n\n"+details+"\n\nOnly the displayed tool calls and arguments will be approved. Continue?"))break;
+      const approved=body.approved_tool_calls||[];
+      const keys=new Set(approved.map(call=>call.tool+"\\0"+JSON.stringify(call.arguments)));
+      for(const call of calls){const key=call.tool+"\\0"+JSON.stringify(call.arguments);if(!keys.has(key)){approved.push({tool:call.tool,arguments:call.arguments});keys.add(key)}}
+      body.approved_tool_calls=approved;
       changed=true;
     }
     if(!changed)break;
@@ -174,7 +178,7 @@ async function send(){
   try{
     await startStudioEvents();
     setProgress(2,applyChanges?"Starting agent":"Analyzing workspace");
-    const requestBody={request_id:studioRequestID,prompt:agentPrompt,provider:$("#providerSelect").value,model:$("#modelSelect").value,files:attachedFiles,approved_tools:applyChanges?["workspace.apply_edits"]:[],billing_mode:$("#billingMode").value};const d=await runAgentWithApproval(requestBody,{timeoutMs:30*60*1000,signal:chatAbort.signal});
+    const requestBody={request_id:studioRequestID,prompt:agentPrompt,provider:$("#providerSelect").value,model:$("#modelSelect").value,files:attachedFiles,billing_mode:$("#billingMode").value};const d=await runAgentWithApproval(requestBody,{timeoutMs:30*60*1000,signal:chatAbort.signal});
     setProgress(96,"Finalizing workspace");
     msg("assistant",d.content+(d.written_files?.length?"\n\nChanged:\n"+d.written_files.join("\n"):""));
     attachedFiles=[];renderAttachments();finishProgress();
@@ -510,7 +514,7 @@ function renderIdeEditor(content,path){const host=$("#ideEditor");if(!host)retur
 async function ideSaveFallback(path){const ta=$("#ideFallbackEditor");if(!ta)return;try{await api("/v1/file",{method:"POST",body:JSON.stringify({path,content:ta.value})});$(".ide-tab.active")?.classList.remove("dirty");toast("Saved "+path);await loadIDE()}catch(e){toast("Save failed: "+e.message)}}
 async function ideSaveFile(){if(!ideActive)return false;const content=ideEditor?ideEditor.getValue():$("#ideFallbackEditor")?.value;if(content===undefined)return false;try{await api("/v1/file",{method:"POST",body:JSON.stringify({path:ideActive,content})});$(".ide-tab.active")?.classList.remove("dirty");await workspace();if(runtimePreviewActive)refreshRuntimePreview();toast("Saved "+ideActive);return true}catch(e){toast("Save failed: "+e.message);return false}}
 async function loadIDE(){try{const roots=await api("/v1/workspace/roots");ideWorkspaceRoots=roots.roots||[];const primary=ideWorkspaceRoots[0]||cfg?.workspace||"";ideFiles=await files();for(const root of ideWorkspaceRoots.slice(1)){try{const extra=await api("/v1/files?root="+encodeURIComponent(root));ideFiles.push(...(extra.files||[]))}catch(_){}}ideFiles=[...new Set(ideFiles)];ideTree(ideFiles);$("#ideWorkspaceName").textContent=(primary||"WORKSPACE").split(/[\/]/).pop().toUpperCase();if(window.monaco){registerLSPProviders();if(ideActive)ideOpenFile(ideActive)}else if(window.require){window.require.config({paths:{vs:"https://cdn.jsdelivr.net/npm/monaco-editor@0.52.2/min/vs"}});window.require(["vs/editor/editor.main"],()=>{registerLSPProviders();if(ideActive)ideOpenFile(ideActive)})}}catch(e){toast(e.message)}}
-async function askIDE(extra){const p=(extra||$("#idePrompt").value).trim();if(!p)return;const context=ideActive&&ideEditor?"\n\nCURRENT FILE: "+ideActive+"\n\n"+ideEditor.getValue():"";const needsApproval=promptNeedsApproval(p);const applyChanges=requestsWorkspaceChanges(p);const requestPrompt=needsApproval?"Analyze the current file and workspace. Give evidence-based findings and exactly three useful improvements before changing anything. Do not modify files. "+p:p;$("#ideAIMessages").innerHTML+='<div class="ide-ai-msg user">'+esc(p)+'</div>';$("#idePrompt").value="";try{const requestBody={prompt:requestPrompt+context,provider:$("#providerSelect").value,model:$("#modelSelect").value,files:ideActive?[ideActive]:[],approved_tools:applyChanges?["workspace.apply_edits"]:[],billing_mode:$("#billingMode").value};const d=await runAgentWithApproval(requestBody,{timeoutMs:30*60*1000});$("#ideAIMessages").innerHTML+='<div class="ide-ai-msg assistant">'+esc(d.content||"No response.")+'</div>';if(applyChanges&&d.written_files?.length){for(const path of d.written_files){if(path===ideActive)await ideOpenFile(path)}await loadIDE()}}catch(e){$("#ideAIMessages").innerHTML+='<div class="ide-ai-msg error">'+esc(e.message)+'</div>'}$("#ideAIMessages").scrollTop=$("#ideAIMessages").scrollHeight}
+async function askIDE(extra){const p=(extra||$("#idePrompt").value).trim();if(!p)return;const context=ideActive&&ideEditor?"\n\nCURRENT FILE: "+ideActive+"\n\n"+ideEditor.getValue():"";const needsApproval=promptNeedsApproval(p);const applyChanges=requestsWorkspaceChanges(p);const requestPrompt=needsApproval?"Analyze the current file and workspace. Give evidence-based findings and exactly three useful improvements before changing anything. Do not modify files. "+p:p;$("#ideAIMessages").innerHTML+='<div class="ide-ai-msg user">'+esc(p)+'</div>';$("#idePrompt").value="";try{const requestBody={prompt:requestPrompt+context,provider:$("#providerSelect").value,model:$("#modelSelect").value,files:ideActive?[ideActive]:[],billing_mode:$("#billingMode").value};const d=await runAgentWithApproval(requestBody,{timeoutMs:30*60*1000});$("#ideAIMessages").innerHTML+='<div class="ide-ai-msg assistant">'+esc(d.content||"No response.")+'</div>';if(applyChanges&&d.written_files?.length){for(const path of d.written_files){if(path===ideActive)await ideOpenFile(path)}await loadIDE()}}catch(e){$("#ideAIMessages").innerHTML+='<div class="ide-ai-msg error">'+esc(e.message)+'</div>'}$("#ideAIMessages").scrollTop=$("#ideAIMessages").scrollHeight}
 
 function ideBottom(kind){
   const b=$("#ideBottomBody");
