@@ -22,6 +22,7 @@ func TestIsPublicNetworkIPRejectsPrivateAndReservedAddresses(t *testing.T) {
 		{"192.0.2.1", false},
 		{"198.18.0.1", false},
 		{"203.0.113.1", false},
+		{"168.63.129.16", false},
 		{"127.0.0.1", false},
 		{"169.254.1.1", false},
 		{"224.0.0.1", false},
@@ -29,6 +30,7 @@ func TestIsPublicNetworkIPRejectsPrivateAndReservedAddresses(t *testing.T) {
 		{"fc00::1", false},
 		{"fe80::1", false},
 		{"2001:db8::1", false},
+		{"3fff::1", false},
 		{"64:ff9b::a00:1", false},
 		{"::ffff:127.0.0.1", false},
 	}
