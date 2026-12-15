@@ -238,6 +238,10 @@ func (s *Store) LatestSnapshot() (string, error) {
 		if entry.IsDir() || filepath.Ext(entry.Name()) != ".zip" || entry.Type()&os.ModeSymlink != 0 {
 			continue
 		}
+		info, statErr := os.Lstat(filepath.Join(dir, entry.Name()))
+		if statErr != nil || !info.Mode().IsRegular() {
+			continue
+		}
 		if latest == "" || entry.Name() > filepath.Base(latest) {
 			latest = filepath.Join(dir, entry.Name())
 		}
