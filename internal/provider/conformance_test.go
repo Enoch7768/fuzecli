@@ -319,3 +319,37 @@ func TestRegistryUsesModelSpecificCapabilityProfiles(t *testing.T) {
 		t.Fatal("expected JSON request to be rejected for text-only model")
 	}
 }
+
+type failingStreamConformanceProvider struct {
+	conformanceProvider
+}
+
+func (p failingStreamConformanceProvider) Stream(ctx context.Context, messages []Message, opts RequestOptions) (<-chan StreamChunk, error) {
+	out := make(chan StreamChunk, 1)
+	out <- StreamChunk{Error: &ProviderError{Kind: ErrorUnauthorized, Provider: p.name, Message: "invalid provider credential"}}
+	close(out)
+	return out, nil
+}
+
+func TestRegistryStreamEventsSurfacesNormalizedErrors(t *testing.T) {
+	p := failingStreamConformanceProvider{conformanceProvider{name: "failing-stream"}}
+	registry := NewRegistry(nil, nil, p)
+	events, err := registry.StreamEvents(context.Background(), p.Name(), []Message{{Role: "user", Content: "hello"}}, RequestOptions{Model: "test-model"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	var got []StreamEventType
+	var streamErr error
+	for event := range events {
+		got = append(got, event.Type)
+		if event.Error != nil {
+			streamErr = event.Error
+		}
+	}
+	if len(got) != 2 || got[0] != EventMessageStart || got[1] != EventStreamError {
+		t.Fatalf("error event sequence = %#v", got)
+	}
+	if !errors.Is(streamErr, ErrUnauthorized) {
+		t.Fatalf("stream error was not normalized: %v", streamErr)
+	}
+}
