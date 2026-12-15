@@ -105,3 +105,19 @@ func TestRateLimitClassification(t *testing.T) {
 	}
 }
 func isRateLimited(err error) bool { return errors.Is(err, provider.ErrRateLimited) }
+
+func TestLlamaCppSendsConfiguredBearerToken(t *testing.T) {
+	s := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if got := r.Header.Get("Authorization"); got != "Bearer remote-token" {
+			t.Errorf("authorization = %q, want configured bearer token", got)
+		}
+		w.Header().Set("Content-Type", "application/json")
+		_, _ = w.Write([]byte(`{"model":"remote","choices":[{"message":{"content":"authenticated"}}]}`))
+	}))
+	defer s.Close()
+	p := llamacpp.NewWithAPIKey("remote-token", s.URL)
+	got, err := p.Send(context.Background(), nil, provider.RequestOptions{Model: "remote"})
+	if err != nil || got.Content != "authenticated" {
+		t.Fatalf("authenticated remote send failed: %#v %v", got, err)
+	}
+}
