@@ -50,7 +50,7 @@ Streaming providers emit a terminal completion signal through the provider inter
 
 ## Threat model limitations
 
-FuzeCLI cannot guarantee that arbitrary user code, dependencies, provider output, or a workspace is malware-free. Verification commands still execute code from the workspace under the current operating-system user and are not a sandbox. FuzeCLI removes common credential-bearing environment variables and credential-helper pointers before starting verification subprocesses, but this does not prevent code from reading files or using other permissions available to that user. Review project scripts and use an OS-level sandbox/container for untrusted repositories. FuzeCLI limits what it executes automatically and restricts generated writes to the workspace boundary, but users should still use normal operating-system, dependency, source-control, and endpoint-security practices.
+FuzeCLI cannot guarantee that arbitrary user code, dependencies, provider output, or a workspace is malware-free. Verification commands and runtime-preview applications still execute code from the workspace under the current operating-system user and are not a sandbox. FuzeCLI removes common credential-bearing environment variables and credential-helper pointers before starting these subprocesses, but this does not prevent code from reading files or using other permissions available to that user. Review project scripts and use an OS-level sandbox/container for untrusted repositories. FuzeCLI limits what it executes automatically and restricts generated writes to the workspace boundary, but users should still use normal operating-system, dependency, source-control, and endpoint-security practices.
 
 
 ## API abuse resistance
