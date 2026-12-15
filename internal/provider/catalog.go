@@ -99,6 +99,14 @@ func compatibleSpecFor(name string) (compatibleSpec, bool) {
 	}
 	return compatibleSpec{}, false
 }
+
+func DefaultBaseURL(name string) string {
+	spec, ok := compatibleSpecFor(name)
+	if !ok {
+		return ""
+	}
+	return strings.TrimRight(spec.BaseURL, "/")
+}
 func CompatibleProviderNames() []string {
 	out := make([]string, 0, len(compatibleCatalog))
 	for _, spec := range compatibleCatalog {
