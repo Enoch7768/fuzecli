@@ -12,11 +12,16 @@ import (
 	"github.com/Enoch7768/fuzecli/internal/platform"
 )
 
-const fuzeAIModelPrefix = "r7194714R/fuzeai-qwen-7b-gguf"
+const (
+	fuzeAIModelPrefix = "r7194714R/fuzeai-qwen-7b-gguf"
+	fuzeAIRemoteModel = "r7194714R/FuzeAI-Final"
+)
 
 func IsFuzeAIModel(providerName, model string) bool {
+	model = strings.TrimSpace(model)
 	return strings.EqualFold(strings.TrimSpace(providerName), "llamacpp") &&
-		strings.HasPrefix(strings.ToLower(strings.TrimSpace(model)), strings.ToLower(fuzeAIModelPrefix))
+		(strings.HasPrefix(strings.ToLower(model), strings.ToLower(fuzeAIModelPrefix)) ||
+			strings.EqualFold(model, fuzeAIRemoteModel))
 }
 
 // RunAgent executes a FuzeAI tool-protocol turn using FuzeCLI's registered
