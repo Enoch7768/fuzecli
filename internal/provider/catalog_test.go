@@ -38,3 +38,19 @@ func TestDynamicCompatibleProviderRegistration(t *testing.T) {
 		t.Fatalf("expected provider name openrouter, got %s", p.Name())
 	}
 }
+
+func TestCatalogExposesDefaultLocalEndpoints(t *testing.T) {
+	cases := map[string]string{
+		"ollama": "http://127.0.0.1:11434/v1",
+		"vllm": "http://127.0.0.1:8000/v1",
+		"text-generation-inference": "http://127.0.0.1:8080/v1",
+		"lmstudio": "http://127.0.0.1:1234/v1",
+		"jan": "http://127.0.0.1:1337/v1",
+		"litellm": "http://127.0.0.1:4000/v1",
+	}
+	for name, want := range cases {
+		if got := provider.DefaultBaseURL(name); got != want {
+			t.Errorf("%s default URL = %q, want %q", name, got, want)
+		}
+	}
+}
