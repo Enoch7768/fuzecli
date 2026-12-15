@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"time"
 )
 
 type Message struct {
@@ -37,6 +38,23 @@ type Usage struct {
 	TotalTokens      int     `json:"total_tokens"`
 	CostUSD          float64 `json:"cost"`
 	Estimated        bool    `json:"estimated,omitempty"`
+}
+
+type HealthStatus struct {
+	Provider   string        `json:"provider"`
+	Healthy    bool          `json:"healthy"`
+	CheckedAt  time.Time     `json:"checked_at"`
+	Latency    time.Duration `json:"latency"`
+	ModelCount int           `json:"model_count,omitempty"`
+	Message    string        `json:"message,omitempty"`
+}
+
+type RequestEstimate struct {
+	InputTokens     int    `json:"input_tokens"`
+	MaxOutputTokens int    `json:"max_output_tokens"`
+	TotalTokens     int    `json:"total_tokens"`
+	Estimated       bool   `json:"estimated"`
+	Method          string `json:"method"`
 }
 
 type StreamChunk struct {
