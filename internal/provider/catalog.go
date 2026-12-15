@@ -140,50 +140,31 @@ func ProviderPolicy(name string) compatibleSpec {
 	switch name {
 	case "gemini":
 		base.JSONSchema = true
-		base.Tools = true
-		base.ToolCalling = true
-		base.Vision = true
-		base.Audio = true
-		base.Reasoning = true
-		base.Embeddings = true
-		base.ContextCaching = true
-		base.ParallelToolCalls = true
 		return compatibleSpec{Name: name, MinInterval: 2 * time.Second, MaxInputChars: 900000, MaxOutputTokens: 32768, JSONOutputTokens: 32768, Capabilities: base}
 	case "openai":
 		base.JSONSchema = true
-		base.Tools = true
-		base.ToolCalling = true
-		base.Vision = true
-		base.Audio = true
-		base.Reasoning = true
-		base.Embeddings = true
-		base.PromptCaching = true
-		base.ParallelToolCalls = true
 		return compatibleSpec{Name: name, MinInterval: 2 * time.Second, MaxInputChars: 400000, MaxOutputTokens: 16000, JSONOutputTokens: 16000, Capabilities: base}
-	case "anthropic":
-		base.JSONSchema = true
-		base.Tools = true
-		base.ToolCalling = true
-		base.Vision = true
-		base.Reasoning = true
-		base.PromptCaching = true
-		base.ContextCaching = true
-		base.ParallelToolCalls = true
-		return compatibleSpec{Name: name, MinInterval: 2 * time.Second, MaxInputChars: 600000, MaxOutputTokens: 16000, JSONOutputTokens: 16000, Capabilities: base}
 	case "groq":
 		base.JSONSchema = true
-		base.Tools = true
-		base.ToolCalling = true
-		base.Vision = true
-		base.Reasoning = true
-		base.ParallelToolCalls = true
 		return compatibleSpec{Name: name, MinInterval: 2 * time.Second, MaxInputChars: 120000, MaxOutputTokens: 16000, JSONOutputTokens: 16000, Capabilities: base}
 	case "llamacpp":
+		base.JSONSchema = true
 		return compatibleSpec{Name: name, MinInterval: 500 * time.Millisecond, MaxInputChars: 240000, MaxOutputTokens: 32768, JSONOutputTokens: 32768, Capabilities: base}
+	case "anthropic":
+		base.StructuredOutput = false
+		base.StructuredJSON = false
+		return compatibleSpec{Name: name, MinInterval: 2 * time.Second, MaxInputChars: 600000, MaxOutputTokens: 16000, JSONOutputTokens: 0, Capabilities: base}
 	}
 	if spec, ok := compatibleSpecFor(name); ok {
 		spec.Capabilities = base
 		return spec
 	}
-	return compatibleSpec{Name: name, MinInterval: 3 * time.Second, MaxInputChars: 16000, MaxOutputTokens: 2600, JSONOutputTokens: 2000, Capabilities: base}
+	return compatibleSpec{
+		Name: name,
+		MinInterval: 3 * time.Second,
+		MaxInputChars: 16000,
+		MaxOutputTokens: 2600,
+		JSONOutputTokens: 0,
+		Capabilities: Capabilities{},
+	}
 }
