@@ -24,6 +24,24 @@ func writeTestSnapshot(t *testing.T, entries map[string][]byte) string {
 	return archive.Name()
 }
 
+func writeOrderedTestSnapshot(t *testing.T, entries []struct {
+	name string
+	data []byte
+}) string {
+	t.Helper()
+	archive, err := os.CreateTemp(t.TempDir(), "snapshot-ordered-*.zip")
+	if err != nil { t.Fatal(err) }
+	writer := zip.NewWriter(archive)
+	for _, item := range entries {
+		entry, err := writer.Create(item.name)
+		if err != nil { t.Fatal(err) }
+		if _, err := entry.Write(item.data); err != nil { t.Fatal(err) }
+	}
+	if err := writer.Close(); err != nil { t.Fatal(err) }
+	if err := archive.Close(); err != nil { t.Fatal(err) }
+	return archive.Name()
+}
+
 func TestCreateAndRestoreSnapshotRoundTrip(t *testing.T) {
 	root := t.TempDir()
 	file := filepath.Join(root, "src", "main.go")
@@ -94,6 +112,24 @@ func TestRestoreSnapshotRejectsTraversalAndSymlinkParents(t *testing.T) {
 	}
 	if _, err := os.Stat(filepath.Join(outside, "owned.txt")); !os.IsNotExist(err) {
 		t.Fatalf("restore wrote outside the workspace: %v", err)
+	}
+}
+
+func TestRestoreSnapshotValidatesWholeArchiveBeforeWriting(t *testing.T) {
+	root := t.TempDir()
+	store := &Store{Root: root}
+	archive := writeOrderedTestSnapshot(t, []struct {
+		name string
+		data []byte
+	}{
+		{name: "safe.txt", data: []byte("would-be-partial")},
+		{name: "../escape.txt", data: []byte("escape")},
+	})
+	if _, err := store.RestoreSnapshot(archive); err == nil {
+		t.Fatal("restore accepted archive containing a traversal entry")
+	}
+	if _, err := os.Stat(filepath.Join(root, "safe.txt")); !os.IsNotExist(err) {
+		t.Fatalf("restore wrote an earlier entry before validating the unsafe entry: %v", err)
 	}
 }
 
