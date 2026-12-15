@@ -19,6 +19,7 @@ type Registry struct {
 	providers  map[string]Provider
 	fallback   []string
 	models     map[string]string
+	explicitFallback bool
 	limitMu    sync.Mutex
 	requestMu  map[string]*sync.Mutex
 	lastCall   map[string]time.Time
@@ -38,6 +39,7 @@ func NewRegistry(fallback []string, defaults map[string]string, providers ...Pro
 	return &Registry{providers: registered, fallback: append([]string(nil), fallback...), models: defaults, requestMu: requestMu, lastCall: map[string]time.Time{}, retryUntil: map[string]time.Time{}, attempts: map[string]int{}, telemetry: NewTelemetry()}
 }
 func (r *Registry) SetTelemetrySink(sink func(TelemetryEvent)) { r.telemetrySink = sink }
+func (r *Registry) SetExplicitFallback(enabled bool) { r.explicitFallback = enabled }
 
 func (r *Registry) Get(name string) (Provider, error) {
 	p, ok := r.providers[name]
@@ -78,7 +80,7 @@ func (r *Registry) Send(ctx context.Context, name string, messages []Message, op
 		if err == nil {
 			return r.continueResponse(ctx, name, requestMessages, request, response)
 		}
-		if shouldFallbackProviderError(err) {
+		if r.explicitFallback && shouldFallbackProviderError(err) {
 			for _, candidate := range r.fallback {
 				if candidate == name {
 					continue
@@ -217,7 +219,7 @@ func (r *Registry) Stream(ctx context.Context, name string, messages []Message, 
 		if err == nil {
 			return r.continueStream(ctx, name, streamMessages, streamOptions, stream), nil
 		}
-		if shouldFallbackProviderError(err) {
+		if r.explicitFallback && shouldFallbackProviderError(err) {
 			for _, candidate := range r.fallback {
 				if candidate == name {
 					continue
