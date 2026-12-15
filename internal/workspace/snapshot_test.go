@@ -2,6 +2,7 @@ package workspace
 
 import (
 	"archive/zip"
+	"fmt"
 	"os"
 	"path/filepath"
 	"strings"
