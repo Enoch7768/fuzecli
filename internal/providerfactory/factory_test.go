@@ -7,7 +7,8 @@ import (
 	"net/http/httptest"
 	"testing"
 
-	"github.com/Enoch7768/fuzecli/internal/config"\n\t"github.com/Enoch7768/fuzecli/internal/provider"
+	"github.com/Enoch7768/fuzecli/internal/config"
+\t"github.com/Enoch7768/fuzecli/internal/provider"
 )
 
 func TestFactoryRegistersEveryCatalogAndNativeProviderExactlyOnce(t *testing.T) {
