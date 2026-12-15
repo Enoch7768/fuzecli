@@ -65,6 +65,83 @@ func (r *Registry) ListModels(ctx context.Context, name string) ([]string, error
 	return p.ListModels(ctx)
 }
 
+func (r *Registry) Health(ctx context.Context, name string) (HealthStatus, error) {
+	p, err := r.Get(name)
+	if err != nil {
+		return HealthStatus{}, err
+	}
+	started := time.Now()
+	if checker, ok := p.(HealthChecker); ok {
+		status, healthErr := checker.Health(ctx)
+		if status.Provider == "" {
+			status.Provider = name
+		}
+		if status.CheckedAt.IsZero() {
+			status.CheckedAt = time.Now()
+		}
+		if status.Latency == 0 {
+			status.Latency = time.Since(started)
+		}
+		if healthErr != nil {
+			status.Healthy = false
+			status.Message = healthErr.Error()
+			return status, r.NormalizeError(name, healthErr)
+		}
+		status.Healthy = true
+		return status, nil
+	}
+	models, healthErr := p.ListModels(ctx)
+	status := HealthStatus{Provider: name, CheckedAt: time.Now(), Latency: time.Since(started), ModelCount: len(models), Healthy: healthErr == nil, Message: "checked through model discovery"}
+	if healthErr != nil {
+		status.Message = healthErr.Error()
+		return status, r.NormalizeError(name, healthErr)
+	}
+	return status, nil
+}
+
+func (r *Registry) Estimate(name string, messages []Message, opts RequestOptions) (RequestEstimate, error) {
+	p, err := r.Get(name)
+	if err != nil {
+		return RequestEstimate{}, err
+	}
+	if estimator, ok := p.(RequestEstimator); ok {
+		estimate, estimateErr := estimator.Estimate(messages, opts)
+		if estimateErr != nil {
+			return RequestEstimate{}, r.NormalizeError(name, estimateErr)
+		}
+		return estimate, nil
+	}
+	characters := 0
+	for _, message := range messages {
+		characters += utf8.RuneCountInString(message.Role) + utf8.RuneCountInString(message.Content)
+	}
+	inputTokens := (characters + 3) / 4
+	inputTokens += len(messages) * 4
+	outputTokens := maxInt(opts.MaxTokens, 0)
+	return RequestEstimate{
+		InputTokens: inputTokens,
+		MaxOutputTokens: outputTokens,
+		TotalTokens: inputTokens + outputTokens,
+		Estimated: true,
+		Method: "character heuristic",
+	}, nil
+}
+
+func (r *Registry) NormalizeError(name string, err error) error {
+	if err == nil {
+		return nil
+	}
+	p, getErr := r.Get(name)
+	if getErr == nil {
+		if normalizer, ok := p.(ErrorNormalizer); ok {
+			if normalized := normalizer.NormalizeError(err); normalized != nil {
+				return normalized
+			}
+		}
+	}
+	return ClassifyError(err)
+}
+
 func (r *Registry) Send(ctx context.Context, name string, messages []Message, opts RequestOptions) (*Response, error) {
 	if name != "auto" {
 		requestMessages, request := adaptRequest(name, messages, opts)
@@ -179,6 +256,9 @@ func (r *Registry) sendWithRetry(ctx context.Context, name string, messages []Me
 		}
 		if err == nil && (response == nil || strings.TrimSpace(response.Content) == "") {
 			err = &ProviderError{Kind: ErrorProviderUnavailable, Provider: name, Message: "model returned an empty response"}
+		}
+		if err != nil {
+			err = r.NormalizeError(name, err)
 		}
 		r.observe(name, err)
 		var usage Usage
@@ -316,9 +396,12 @@ func (r *Registry) streamWithRetry(ctx context.Context, name string, messages []
 			plain.JSONSchemaStrict = false
 			stream, err = p.Stream(ctx, messages, plain)
 		}
+		if err != nil {
+			err = r.NormalizeError(name, err)
+		}
 		r.observe(name, err)
 		if err != nil {
-			r.recordTelemetry(TelemetryEvent{RequestID: opts.RequestID, Time: time.Now(), Provider: name, Model: opts.Model, LatencyMs: time.Since(started).Milliseconds(), Streaming: true, Success: err == nil, Error: errorString(err), ErrorKind: errorKind(err)}, err)
+			r.recordTelemetry(TelemetryEvent{RequestID: opts.RequestID, Time: time.Now(), Provider: name, Model: opts.Model, LatencyMs: time.Since(started).Milliseconds(), Streaming: true, Success: false, Error: errorString(err), ErrorKind: errorKind(err)}, err)
 		}
 		if err == nil {
 			return stream, nil
