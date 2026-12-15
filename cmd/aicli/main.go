@@ -77,7 +77,7 @@ func run(args []string) error {
 	case "doctor":
 		return doctorCommand()
 	case "debug":
-		return debugCommand()
+		return debugCommand(args[1:])
 	case "dgmode":
 		return debugModeCommand(args[1:])
 	case "snapshot":
@@ -353,7 +353,20 @@ func debugModeCommand(args []string) error {
 	return nil
 }
 
-func debugCommand() error {
+func debugCommand(args []string) error {
+	live := false
+	for _, arg := range args {
+		switch arg {
+		case "--live":
+			live = true
+		case "--help", "-h":
+			fmt.Println("Usage: aicli debug [--live]")
+			fmt.Println("  --live  Also test configured providers with bounded network requests")
+			return nil
+		default:
+			return fmt.Errorf("unknown debug option %q", arg)
+		}
+	}
 	a, err := app.Load()
 	if err != nil {
 		return err
@@ -362,7 +375,12 @@ func debugCommand() error {
 	if err := a.AttachWorkspace("."); err != nil {
 		return err
 	}
-	return a.Debug()
+	if !live {
+		return a.Debug()
+	}
+	ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
+	defer cancel()
+	return a.DebugLive(ctx)
 }
 
 func apiCommand(args []string) error {
