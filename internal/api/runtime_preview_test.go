@@ -9,6 +9,16 @@ import (
 	"testing"
 )
 
+func TestPreviewEnvironmentExcludesCredentialsAndKeepsRuntimeSettings(t *testing.T) {
+	base := []string{"PATH=/usr/bin", "OPENAI_API_KEY=secret", "GITHUB_TOKEN=secret", "HOME=/home/user"}
+	additional := []string{"HOST=127.0.0.1", "PORT=43123"}
+	got := previewEnvironment(base, additional)
+	want := []string{"PATH=/usr/bin", "HOME=/home/user", "HOST=127.0.0.1", "PORT=43123"}
+	if !reflect.DeepEqual(got, want) {
+		t.Fatalf("previewEnvironment() = %#v, want %#v", got, want)
+	}
+}
+
 func TestNodePreviewUsesRecognizedServerEntryWithoutPackageJSON(t *testing.T) {
 	root := t.TempDir()
 	if err := os.WriteFile(filepath.Join(root, "server.js"), []byte("console.log('server')"), 0600); err != nil {
