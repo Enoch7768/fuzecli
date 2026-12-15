@@ -125,8 +125,8 @@ def main() -> int:
         parser.error(str(exc))
 
     split_rows: dict[str, list[str]] = {name: [] for name in ratios}
-    for split, groups in assignments.items():
-        for group in groups:
+    for split, assigned_groups in assignments.items():
+        for group in assigned_groups:
             split_rows[split].extend(groups[group])
 
     out_dir.mkdir(parents=True, exist_ok=True)
