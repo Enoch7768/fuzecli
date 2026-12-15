@@ -61,6 +61,19 @@ class DatasetAuditTests(unittest.TestCase):
             self.assertEqual(report["counts"]["invalid_json"], 1)
             self.assertEqual(report["counts"]["schema_invalid"], 1)
 
+    def test_rejects_non_string_and_unhashable_roles_without_crashing(self):
+        row = {
+            "messages": [
+                {"role": ["user"], "content": "Question"},
+                {"role": "assistant", "content": "Answer"},
+            ],
+            "metadata": {},
+        }
+        result, report, rejected, _ = self.run_audit([row])
+        self.assertEqual(result.returncode, 1, result.stderr)
+        self.assertEqual(report["counts"]["schema_invalid"], 1)
+        self.assertIn("message_0_unsupported_role", rejected[0])
+
     def test_deduplicates_normalized_messages_and_flags_secret_pattern(self):
         row = {
             "messages": [
