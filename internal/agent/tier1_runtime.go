@@ -361,7 +361,7 @@ func (rt ToolRuntime) runTest(ctx context.Context, a map[string]any) (any, error
 	}
 	if err := securityCommandAllowed(exe,args); err != nil { return nil, err }
 	cctx, cancel := context.WithTimeout(ctx,time.Duration(timeout)*time.Second); defer cancel()
-	cmd,cmdErr := workspaceExecCommand(cctx,exe,args); if cmdErr!=nil { return nil, fmt.Errorf("run command: %w",cmdErr) }; cmd.Dir = rt.Root; cmd.Env = append(os.Environ(),"GIT_TERMINAL_PROMPT=0")
+	cmd,cmdErr := workspaceExecCommand(cctx,exe,args); if cmdErr!=nil { return nil, fmt.Errorf("run command: %w",cmdErr) }; cmd.Dir = rt.Root; cmd.Env = append(security.SubprocessEnvironment(os.Environ()),"GIT_TERMINAL_PROMPT=0")
 	var stdout,stderr limitedBuffer; stdout.limit = 64<<10; stderr.limit = 64<<10; start := time.Now(); cmd.Stdout = &stdout; cmd.Stderr = &stderr
 	err := cmd.Run(); exit := 0
 	if err != nil { var ee *exec.ExitError; if errors.As(err,&ee) { exit = ee.ExitCode() } else if cctx.Err() != nil { exit = -1 } else { return nil, err } }
