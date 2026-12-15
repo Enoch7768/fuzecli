@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Create deterministic project-separated FuzeAI train/validation/test splits."""
+"""Create deterministic group-separated FuzeAI train/validation/test splits."""
 from __future__ import annotations
 
 import argparse
@@ -12,7 +12,7 @@ from collections import defaultdict
 from pathlib import Path
 from typing import Any
 
-from audit_dataset import inspect_record, nested_project_value, validate_structured_assistant_target
+from audit_dataset import inspect_record, nested_group_value, validate_structured_assistant_target
 
 
 def sha256(path: Path) -> str:
@@ -23,7 +23,7 @@ def sha256(path: Path) -> str:
     return digest.hexdigest()
 
 
-def assign_projects(
+def assign_groups(
     groups: dict[str, list[str]],
     ratios: dict[str, float],
     seed: int,
@@ -32,7 +32,7 @@ def assign_projects(
     random.Random(seed).shuffle(names)
     names.sort(key=lambda name: len(groups[name]), reverse=True)
     if len(names) < 3:
-        raise ValueError("at least three distinct project IDs are required for project-separated splits")
+        raise ValueError("at least three distinct group IDs are required for group-separated splits")
 
     total_records = sum(len(rows) for rows in groups.values())
     targets = {name: total_records * ratio for name, ratio in ratios.items()}
@@ -40,15 +40,15 @@ def assign_projects(
     current = {name: 0 for name in ratios}
     split_names = list(ratios)
 
-    for project, split in zip(names[:3], split_names):
-        assignments[split].append(project)
-        current[split] += len(groups[project])
+    for group, split in zip(names[:3], split_names):
+        assignments[split].append(group)
+        current[split] += len(groups[group])
 
-    for project in names[3:]:
+    for group in names[3:]:
         deficits = {split: targets[split] - current[split] for split in split_names}
         chosen = max(split_names, key=lambda split: (deficits[split], -split_names.index(split)))
-        assignments[chosen].append(project)
-        current[chosen] += len(groups[project])
+        assignments[chosen].append(group)
+        current[chosen] += len(groups[group])
 
     return assignments
 
@@ -56,7 +56,7 @@ def assign_projects(
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("input", type=Path, help="Source training JSONL; never modified")
-    parser.add_argument("--project-field", required=True, help="Dotted metadata field identifying the source project")
+    parser.add_argument("--group-field", required=True, help="Dotted metadata field identifying the source group")
     parser.add_argument("--out-dir", required=True, type=Path)
     parser.add_argument("--seed", type=int, default=42)
     parser.add_argument("--train-ratio", type=float, default=0.8)
@@ -108,26 +108,26 @@ def main() -> int:
                     errors.extend(validate_structured_assistant_target(assistant_messages[-1]["content"]))
             if errors:
                 parser.error(f"invalid training record on line {line_number}: {', '.join(errors)}")
-            project = nested_project_value(record, args.project_field)
-            if project is None:
-                parser.error(f"missing project field {args.project_field!r} on line {line_number}")
+            group = nested_group_value(record, args.group_field)
+            if group is None:
+                parser.error(f"missing group field {args.group_field!r} on line {line_number}")
             if fingerprint:
                 if fingerprint in fingerprints:
                     parser.error(f"duplicate conversation on line {line_number}; first seen on line {fingerprints[fingerprint]}")
                 fingerprints[fingerprint] = line_number
-            groups[project].append(raw_line.rstrip("\r\n"))
+            groups[group].append(raw_line.rstrip("\r\n"))
 
     if line_count == 0:
         parser.error("source dataset contains no nonblank records")
     try:
-        assignments = assign_projects(dict(groups), ratios, args.seed)
+        assignments = assign_groups(dict(groups), ratios, args.seed)
     except ValueError as exc:
         parser.error(str(exc))
 
     split_rows: dict[str, list[str]] = {name: [] for name in ratios}
-    for split, projects in assignments.items():
-        for project in projects:
-            split_rows[split].extend(groups[project])
+    for split, groups in assignments.items():
+        for group in groups:
+            split_rows[split].extend(groups[group])
 
     out_dir.mkdir(parents=True, exist_ok=True)
     for name, path in output_paths.items():
@@ -140,26 +140,26 @@ def main() -> int:
         "manifest_version": 1,
         "source_path": str(source),
         "source_sha256": sha256(source),
-        "project_field": args.project_field,
+        "group_field": args.group_field,
         "seed": args.seed,
         "requested_ratios": ratios,
         "source_records": line_count,
-        "source_projects": len(groups),
+        "source_groups": len(groups),
         "splits": {
             name: {
                 "records": len(split_rows[name]),
-                "projects": len(assignments[name]),
+                "groups": len(assignments[name]),
                 "actual_record_ratio": round(len(split_rows[name]) / line_count, 6),
-                "project_ids": assignments[name],
+                "group_ids": assignments[name],
                 "path": str(output_paths[name]),
                 "sha256": sha256(output_paths[name]),
             }
             for name in ratios
         },
         "limitations": [
-            "Projects are kept wholly within one split; record ratios may differ from requested ratios when project sizes are uneven.",
-            "The split is deterministic for the same input order, seed, project field, and ratios.",
-            "This tool does not establish semantic independence between projects or prevent benchmark-answer leakage.",
+            "Groups are kept wholly within one split; record ratios may differ from requested ratios when group sizes are uneven.",
+            "The split is deterministic for the same input order, seed, group field, and ratios.",
+            "This tool does not establish semantic independence between groups or prevent benchmark-answer leakage.",
         ],
     }
     manifest_path = out_dir / "split_manifest.json"
