@@ -9,7 +9,7 @@ SCRIPT = Path(__file__).with_name("audit_dataset.py")
 
 
 class DatasetAuditTests(unittest.TestCase):
-    def run_audit(self, rows, compare_splits=None):
+    def run_audit(self, rows, compare_splits=None, project_field=None):
         temp = tempfile.TemporaryDirectory()
         self.addCleanup(temp.cleanup)
         root = Path(temp.name)
@@ -21,6 +21,8 @@ class DatasetAuditTests(unittest.TestCase):
             split_path = root / f"compare-{index}.jsonl"
             split_path.write_text("".join(json.dumps(row) + "\n" for row in split_rows), encoding="utf-8")
             command.extend(["--compare-split", str(split_path)])
+        if project_field:
+            command.extend(["--project-field", project_field])
         result = subprocess.run(
             command,
             capture_output=True,
@@ -32,6 +34,9 @@ class DatasetAuditTests(unittest.TestCase):
         flags = (output / "review_flags.jsonl").read_text(encoding="utf-8").splitlines()
         cross_split_rows = (output / "cross_split_duplicates.jsonl").read_text(encoding="utf-8").splitlines()
         for row in cross_split_rows:
+            json.loads(row)
+        cross_project_rows = (output / "cross_project_duplicates.jsonl").read_text(encoding="utf-8").splitlines()
+        for row in cross_project_rows:
             json.loads(row)
         return result, report, rejected, flags
 
@@ -136,6 +141,71 @@ class DatasetAuditTests(unittest.TestCase):
         result, report, _, _ = self.run_audit([row], compare_splits=[[row]])
         self.assertEqual(result.returncode, 1, result.stderr)
         self.assertEqual(report["cross_split_overlap_count"], 1)
+
+    def test_rejects_assistant_before_user_and_system_after_conversation_start(self):
+        row = {
+            "messages": [
+                {"role": "assistant", "content": "Premature answer"},
+                {"role": "user", "content": "Question"},
+                {"role": "system", "content": "Late instruction"},
+                {"role": "assistant", "content": "Answer"},
+            ],
+            "metadata": {},
+        }
+        result, report, rejected, _ = self.run_audit([row])
+        self.assertEqual(result.returncode, 1, result.stderr)
+        self.assertEqual(report["counts"]["schema_invalid"], 1)
+        self.assertIn("assistant_before_user", rejected[0])
+        self.assertIn("system_message_not_first", rejected[0])
+
+    def test_detects_project_overlap_across_distinct_conversations(self):
+        train = {
+            "messages": [
+                {"role": "user", "content": "Explain function A."},
+                {"role": "assistant", "content": "Function A returns one."},
+            ],
+            "metadata": {"project_id": "same-project"},
+        }
+        validation = {
+            "messages": [
+                {"role": "user", "content": "Explain function B."},
+                {"role": "assistant", "content": "Function B returns two."},
+            ],
+            "metadata": {"project_id": "same-project"},
+        }
+        result, report, _, _ = self.run_audit([train], compare_splits=[[validation]], project_field="metadata.project_id")
+        self.assertEqual(result.returncode, 1, result.stderr)
+        self.assertEqual(report["cross_split_overlap_count"], 0)
+        self.assertEqual(report["cross_project_overlap_count"], 1)
+
+    def test_requires_project_metadata_when_project_check_is_enabled(self):
+        row = {
+            "messages": [
+                {"role": "user", "content": "Question"},
+                {"role": "assistant", "content": "Answer"},
+            ],
+            "metadata": {},
+        }
+        result, report, rejected, _ = self.run_audit([row], project_field="metadata.project_id")
+        self.assertEqual(result.returncode, 1, result.stderr)
+        self.assertEqual(report["counts"]["missing_project_field"], 1)
+        self.assertIn("missing_project_field", result.stdout)
+
+    def test_rejects_structured_edit_without_content(self):
+        row = {
+            "messages": [
+                {"role": "user", "content": "Create a source file."},
+                {"role": "assistant", "content": json.dumps({
+                    "type": "edit",
+                    "files": [{"path": "main.go", "action": "create"}],
+                })},
+            ],
+            "metadata": {},
+        }
+        result, report, rejected, _ = self.run_audit([row])
+        self.assertEqual(result.returncode, 1, result.stderr)
+        self.assertEqual(report["counts"]["schema_invalid"], 1)
+        self.assertIn("assistant_target_file_0_missing_content", rejected[0])
 
     def test_deduplicates_normalized_messages_and_flags_secret_pattern(self):
         row = {
