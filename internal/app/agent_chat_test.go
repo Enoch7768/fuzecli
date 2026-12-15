@@ -18,6 +18,7 @@ func TestIsFuzeAIModel(t *testing.T) {
 	}{
 		{"llamacpp", "r7194714R/fuzeai-qwen-7b-gguf:Q4_K_M", true},
 		{"LLAMACPP", "r7194714R/fuzeai-qwen-7b-gguf:Q4_K_M", true},
+		{"llamacpp", "r7194714R/FuzeAI-Final", true},
 		{"gemini", "r7194714R/fuzeai-qwen-7b-gguf:Q4_K_M", false},
 		{"llamacpp", "some-other-model", false},
 	}
