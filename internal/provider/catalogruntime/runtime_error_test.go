@@ -1,7 +1,8 @@
 package catalogruntime
 
 import (
-	"context"\n\t"errors"
+	"context"
+\t"errors"
 	"net/http"
 	"net/http/httptest"
 	"testing"
@@ -14,7 +15,8 @@ func TestHTTPErrorClassification(t *testing.T) {
 		status int
 		kind provider.ErrorKind
 	}{
-		{http.StatusUnauthorized, provider.ErrorUnauthorized},\n\t\t{http.StatusPaymentRequired, provider.ErrorQuotaExceeded},
+		{http.StatusUnauthorized, provider.ErrorUnauthorized},
+\t\t{http.StatusPaymentRequired, provider.ErrorQuotaExceeded},
 		{http.StatusForbidden, provider.ErrorUnauthorized},
 		{http.StatusNotFound, provider.ErrorModelNotFound},
 		{http.StatusTooManyRequests, provider.ErrorRateLimited},
@@ -42,6 +44,9 @@ func TestHTTPErrorClassificationRecognizesQuotaAndBillingMessages(t *testing.T) 
 		err := classifyHTTPError("test", http.StatusBadRequest, http.Header{}, []byte(body))
 		if err.Kind != provider.ErrorQuotaExceeded {
 			t.Fatalf("body %q: kind = %q, want quota_exceeded", body, err.Kind)
+		}
+		if !errors.Is(provider.ClassifyError(err), provider.ErrQuotaExceeded) {
+			t.Fatalf("body %q: classified error should match ErrQuotaExceeded", body)
 		}
 	}
 }
