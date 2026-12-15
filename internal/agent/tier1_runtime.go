@@ -449,7 +449,7 @@ func (rt ToolRuntime) webSearch(ctx context.Context,a map[string]any)(any,error)
 	if err:=rt.Capabilities.Require(security.NetworkAccess);err!=nil{return nil,err}
 	query:=stringArg(a,"query");endpoint:="https://html.duckduckgo.com/html/?q="+url.QueryEscape(query)
 	req,e:=http.NewRequestWithContext(ctx,http.MethodGet,endpoint,nil);if e!=nil{return nil,e};req.Header.Set("User-Agent","FuzeCLI/1.0 (technical research)")
-	client:=&http.Client{Timeout:12*time.Second,CheckRedirect:func(req *http.Request,via []*http.Request)error{if len(via)>3{return errors.New("too many redirects")};if req.URL.Hostname()!="html.duckduckgo.com"{return errors.New("search redirected to an unapproved host")};return nil}}
+	client:=&http.Client{Timeout:12*time.Second,Transport:restrictedHTTPTransport(false),CheckRedirect:func(req *http.Request,via []*http.Request)error{if len(via)>3{return errors.New("too many redirects")};if req.URL.Hostname()!="html.duckduckgo.com"||req.URL.Scheme!="https"{return errors.New("search redirected to an unapproved host")};return nil}}
 	resp,e:=client.Do(req);if e!=nil{return nil,e};defer resp.Body.Close();data,e:=io.ReadAll(io.LimitReader(resp.Body,2<<20));if e!=nil{return nil,e};if resp.StatusCode<200||resp.StatusCode>=300{return nil,fmt.Errorf("web search returned HTTP %d",resp.StatusCode)}
 	html:=string(data);resultRE:=regexp.MustCompile(`(?is)<a[^>]+class="result__a"[^>]+href="([^"]+)"[^>]*>(.*?)</a>`);snippetRE:=regexp.MustCompile(`(?is)<a[^>]+class="result__snippet"[^>]*>(.*?)</a>|<td[^>]+class="result__snippet"[^>]*>(.*?)</td>`)
 	matches:=resultRE.FindAllStringSubmatch(html,intArg(a,"max_results",5));results:=[]map[string]string{}
@@ -462,12 +462,75 @@ func (rt ToolRuntime) webOpen(ctx context.Context,a map[string]any)(any,error){
 	u,e:=url.Parse(stringArg(a,"url"));if e!=nil||u.Scheme!="https"||u.Hostname()==""||u.User!=nil{return nil,errors.New("url must be an HTTPS URL without embedded credentials")}
 	if !hostInAllowlist(u.Hostname(),os.Getenv("FUZECLI_WEB_ALLOWED_HOSTS")){return nil,errors.New("web host is not allowlisted; add its hostname to FUZECLI_WEB_ALLOWED_HOSTS")};if !isPublicNetworkHost(u.Hostname()){return nil,errors.New("web host resolves to a local, private, or reserved address")}
 	req,e:=http.NewRequestWithContext(ctx,http.MethodGet,u.String(),nil);if e!=nil{return nil,e};req.Header.Set("User-Agent","FuzeCLI/1.0")
-	client:=&http.Client{Timeout:15*time.Second,CheckRedirect:func(r *http.Request,via []*http.Request)error{if len(via)>3||r.URL.Scheme!="https"||!hostInAllowlist(r.URL.Hostname(),os.Getenv("FUZECLI_WEB_ALLOWED_HOSTS"))||!isPublicNetworkHost(r.URL.Hostname()){return errors.New("redirect target is not allowlisted or is not public")};return nil}}
+	client:=&http.Client{Timeout:15*time.Second,Transport:restrictedHTTPTransport(false),CheckRedirect:func(r *http.Request,via []*http.Request)error{if len(via)>3||r.URL.Scheme!="https"||!hostInAllowlist(r.URL.Hostname(),os.Getenv("FUZECLI_WEB_ALLOWED_HOSTS")){return errors.New("redirect target is not allowlisted or is not public")};return nil}}
 	resp,e:=client.Do(req);if e!=nil{return nil,e};defer resp.Body.Close();body,e:=io.ReadAll(io.LimitReader(resp.Body,2<<20));if e!=nil{return nil,e};if resp.StatusCode<200||resp.StatusCode>=300{return nil,fmt.Errorf("web open returned HTTP %d",resp.StatusCode)}
 	text:=string(body);if strings.Contains(strings.ToLower(resp.Header.Get("Content-Type")),"html"){text=stripHTML(regexp.MustCompile(`(?is)<(script|style|noscript)[^>]*>.*?</(script|style|noscript)>`).ReplaceAllString(text," "));text=htmlUnescape(text)}
 	max:=intArg(a,"max_chars",12000);return map[string]any{"url":resp.Request.URL.String(),"status":resp.StatusCode,"content_type":resp.Header.Get("Content-Type"),"text":truncate(strings.TrimSpace(text),max),"truncated":len(text)>max},nil
 }
-func isPublicNetworkHost(host string) bool { host = strings.ToLower(strings.TrimSuffix(host,".")); if host=="localhost" || strings.HasSuffix(host,".localhost") || strings.HasSuffix(host,".local") { return false }; ips,err:=net.LookupIP(host); if err!=nil || len(ips)==0 { return false }; for _,ip:=range ips { if ip.IsPrivate() || ip.IsLoopback() || ip.IsLinkLocalUnicast() || ip.IsLinkLocalMulticast() || ip.IsUnspecified() { return false } }; return true }
+func isPublicNetworkIP(ip net.IP) bool {
+	if ip == nil { return false }
+	if ipv4 := ip.To4(); ipv4 != nil {
+		ip = ipv4
+		if !ip.IsGlobalUnicast() || ip.IsPrivate() || ip.IsLoopback() || ip.IsLinkLocalUnicast() || ip.IsUnspecified() || ip.IsMulticast() { return false }
+		for _, prefix := range []string{"0.0.0.0/8", "100.64.0.0/10", "192.0.0.0/24", "192.0.2.0/24", "192.88.99.0/24", "198.18.0.0/15", "198.51.100.0/24", "203.0.113.0/24", "224.0.0.0/4", "240.0.0.0/4"} {
+			_, network, _ := net.ParseCIDR(prefix)
+			if network != nil && network.Contains(ip) { return false }
+		}
+		return true
+	}
+	if !ip.IsGlobalUnicast() || ip.IsPrivate() || ip.IsLoopback() || ip.IsLinkLocalUnicast() || ip.IsLinkLocalMulticast() || ip.IsUnspecified() || ip.IsMulticast() { return false }
+	for _, prefix := range []string{"2001::/23", "2001:db8::/32", "2002::/16", "64:ff9b::/96"} {
+		_, network, _ := net.ParseCIDR(prefix)
+		if network != nil && network.Contains(ip) { return false }
+	}
+	return true
+}
+
+func validateResolvedHTTPAddresses(ips []net.IP, allowLoopback bool) error {
+	if len(ips) == 0 { return errors.New("hostname did not resolve to an IP address") }
+	for _, ip := range ips {
+		if allowLoopback {
+			if ip == nil || !ip.IsLoopback() { return errors.New("local HTTP target resolved outside loopback") }
+		} else if !isPublicNetworkIP(ip) {
+			return errors.New("HTTP target resolved to a private or reserved address")
+		}
+	}
+	return nil
+}
+
+func restrictedHTTPTransport(allowLoopback bool) *http.Transport {
+	return &http.Transport{
+		Proxy: nil,
+		DialContext: func(ctx context.Context, network, address string) (net.Conn, error) {
+			host, port, err := net.SplitHostPort(address)
+			if err != nil { return nil, err }
+			if strings.Contains(host, "%") { return nil, errors.New("scoped IP addresses are not permitted") }
+			resolved, err := net.DefaultResolver.LookupIPAddr(ctx, host)
+			if err != nil { return nil, err }
+			ips := make([]net.IP, 0, len(resolved))
+			for _, item := range resolved { ips = append(ips, item.IP) }
+			if err := validateResolvedHTTPAddresses(ips, allowLoopback); err != nil { return nil, err }
+			var lastErr error
+			for _, ip := range ips {
+				if strings.HasSuffix(network, "4") && ip.To4() == nil { continue }
+				if strings.HasSuffix(network, "6") && ip.To4() != nil { continue }
+				conn, dialErr := (&net.Dialer{}).DialContext(ctx, network, net.JoinHostPort(ip.String(), port))
+				if dialErr == nil { return conn, nil }
+				lastErr = dialErr
+			}
+			if lastErr == nil { lastErr = errors.New("no resolved IP address matched the requested network") }
+			return nil, lastErr
+		},
+	}
+}
+
+func isPublicNetworkHost(host string) bool {
+	host = strings.ToLower(strings.TrimSuffix(host, "."))
+	if host == "" || host == "localhost" || strings.HasSuffix(host, ".localhost") || strings.HasSuffix(host, ".local") { return false }
+	ips, err := net.LookupIP(host)
+	if err != nil || len(ips) == 0 { return false }
+	return validateResolvedHTTPAddresses(ips, false) == nil
+}
 func hostInAllowlist(host,raw string)bool{host=strings.ToLower(strings.TrimSuffix(host,"."));for _,item:=range strings.Split(raw,","){allowed:=strings.ToLower(strings.TrimSpace(item));if allowed!=""&&host==strings.TrimSuffix(allowed,"."){return true}};return false}
 var htmlTagRE=regexp.MustCompile(`(?s)<[^>]*>`)
 func stripHTML(s string)string{s=htmlTagRE.ReplaceAllString(s," ");s=strings.ReplaceAll(s,"&nbsp;"," ");s=strings.ReplaceAll(s,"&#39;","'");s=strings.ReplaceAll(s,"&quot;",`"`);s=strings.ReplaceAll(s,"&amp;","&");s=strings.ReplaceAll(s,"&lt;","<");s=strings.ReplaceAll(s,"&gt;",">");return strings.Join(strings.Fields(s)," ")}
@@ -500,17 +563,18 @@ func (rt ToolRuntime) githubReadFile(ctx context.Context,a map[string]any)(any,e
 func (rt ToolRuntime) httpRequest(ctx context.Context,a map[string]any)(any,error){
 	method:=stringArg(a,"method");u,e:=url.Parse(stringArg(a,"url"));if e!=nil||u.Hostname()==""||u.User!=nil||(u.Scheme!="http"&&u.Scheme!="https"){return nil,errors.New("url must be a valid HTTP or HTTPS URL without embedded credentials")}
 	host:=strings.ToLower(u.Hostname());local:=host=="localhost"||host=="127.0.0.1"||host=="::1"
+	if strings.Contains(host,"%") || u.Opaque!="" || u.Fragment!="" { return nil,errors.New("URL contains unsupported authority or fragment syntax") }
 	if local { if u.Scheme!="http"&&u.Scheme!="https"{return nil,errors.New("unsupported local URL scheme")} } else {
 		if u.Scheme!="https"{return nil,errors.New("remote HTTP requests must use HTTPS")}
 		if err:=rt.Capabilities.Require(security.NetworkAccess);err!=nil{return nil,err}
 		if !hostInAllowlist(host,os.Getenv("FUZECLI_HTTP_ALLOWED_HOSTS")){return nil,errors.New("remote host is not allowlisted; add its hostname to FUZECLI_HTTP_ALLOWED_HOSTS")}
-		ips,er:=net.LookupIP(host);if er!=nil{return nil,er};for _,ip:=range ips{if ip.IsPrivate()||ip.IsLoopback()||ip.IsLinkLocalUnicast()||ip.IsLinkLocalMulticast()||ip.IsUnspecified(){return nil,errors.New("remote hostname resolves to a private or reserved address")}}
+		if !isPublicNetworkHost(host) { return nil,errors.New("remote hostname resolves to a private or reserved address") }
 	}
 	var body io.Reader;if value,ok:=a["body"].(string);ok{body=strings.NewReader(value)}
 	req,e:=http.NewRequestWithContext(ctx,method,u.String(),body);if e!=nil{return nil,e}
 	if headers,ok:=a["headers"].(map[string]any);ok{for k,v:=range headers{value,ok:=v.(string);if !ok{return nil,fmt.Errorf("header %q value must be a string",k)};if strings.ContainsAny(k+value,"\r\n"){return nil,errors.New("headers cannot contain CR/LF")};if strings.EqualFold(k,"Host")||strings.EqualFold(k,"Proxy-Authorization"){return nil,fmt.Errorf("header %q is not permitted",k)};req.Header.Set(k,value)}}
 	timeout:=time.Duration(intArg(a,"timeout_seconds",10))*time.Second
-	client:=&http.Client{Timeout:timeout,CheckRedirect:func(r *http.Request,via []*http.Request)error{if len(via)>=3{return errors.New("too many redirects")};rh:=strings.ToLower(r.URL.Hostname());if local { if rh=="localhost"||rh=="127.0.0.1"||rh=="::1" { return nil }; return errors.New("redirect target is not localhost") }; if r.URL.Scheme=="https"&&hostInAllowlist(rh,os.Getenv("FUZECLI_HTTP_ALLOWED_HOSTS")) { return nil }; return errors.New("redirect target is not allowlisted")}}
+	client:=&http.Client{Timeout:timeout,Transport:restrictedHTTPTransport(local),CheckRedirect:func(r *http.Request,via []*http.Request)error{if len(via)>=3{return errors.New("too many redirects")};rh:=strings.ToLower(r.URL.Hostname());if local { if r.URL.Scheme!="http"&&r.URL.Scheme!="https" { return errors.New("redirect scheme is not permitted") }; if rh=="localhost"||rh=="127.0.0.1"||rh=="::1" { return nil }; return errors.New("redirect target is not localhost") }; if r.URL.Scheme=="https"&&hostInAllowlist(rh,os.Getenv("FUZECLI_HTTP_ALLOWED_HOSTS")) { return nil }; return errors.New("redirect target is not allowlisted")}}
 	resp,e:=client.Do(req);if e!=nil{return nil,e};defer resp.Body.Close();data,e:=io.ReadAll(io.LimitReader(resp.Body,tier1MaxBody+1));if e!=nil{return nil,e};truncated:=len(data)>tier1MaxBody;if truncated{data=data[:tier1MaxBody]}
 	headers:=map[string]string{};for k,v:=range resp.Header{if strings.EqualFold(k,"Set-Cookie")||strings.EqualFold(k,"Authorization")||strings.EqualFold(k,"Proxy-Authenticate"){continue};headers[k]=strings.Join(v,", ")}
 	return map[string]any{"status":resp.StatusCode,"status_text":resp.Status,"headers":headers,"body":redactHTTPSecrets(string(data)),"truncated":truncated,"url":resp.Request.URL.String()},nil
