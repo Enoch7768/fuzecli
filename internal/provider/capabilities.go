@@ -41,7 +41,17 @@ func CapabilitiesOf(p Provider) Capabilities {
 	if capable, ok := p.(CapabilityProvider); ok {
 		return NormalizeCapabilities(capable.Capabilities())
 	}
-	return NormalizeCapabilities(ProviderPolicy(p.Name()).Capabilities)
+	profile := ProviderPolicy(p.Name()).Capabilities
+	if profile == (Capabilities{}) {
+		profile = Capabilities{
+			Streaming: true,
+			StructuredOutput: true,
+			StructuredJSON: true,
+			ModelListing: true,
+			ListModels: true,
+		}
+	}
+	return NormalizeCapabilities(profile)
 }
 
 func SupportsRequest(cap Capabilities, opts RequestOptions) bool {
