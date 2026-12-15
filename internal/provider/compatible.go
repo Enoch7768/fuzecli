@@ -46,6 +46,7 @@ type compatibleResponse struct {
 		Message struct {
 			Content string `json:"content"`
 		} `json:"message"`
+		FinishReason string `json:"finish_reason"`
 	} `json:"choices"`
 	Usage Usage `json:"usage"`
 }
@@ -80,7 +81,7 @@ func (p *compatibleProvider) Send(ctx context.Context, messages []Message, opts 
 	if len(out.Choices) == 0 {
 		return nil, fmt.Errorf("%s: response contained no choices", p.name)
 	}
-	return &Response{Content: out.Choices[0].Message.Content, Model: firstNonEmpty(out.Model, model), ProviderName: p.name, Usage: out.Usage}, nil
+	return &Response{Content: out.Choices[0].Message.Content, Model: firstNonEmpty(out.Model, model), ProviderName: p.name, FinishReason: out.Choices[0].FinishReason, Usage: out.Usage}, nil
 }
 
 func (p *compatibleProvider) Stream(ctx context.Context, messages []Message, opts RequestOptions) (<-chan StreamChunk, error) {
@@ -155,6 +156,7 @@ func (p *compatibleProvider) Stream(ctx context.Context, messages []Message, opt
 					Delta struct {
 						Content string `json:"content"`
 					} `json:"delta"`
+					FinishReason string `json:"finish_reason"`
 				} `json:"choices"`
 				Usage Usage `json:"usage"`
 				Cost float64 `json:"cost,omitempty"`
@@ -166,8 +168,8 @@ func (p *compatibleProvider) Stream(ctx context.Context, messages []Message, opt
 				if chunk.Usage.CostUSD == 0 { chunk.Usage.CostUSD = chunk.Cost }
 				out <- StreamChunk{Usage: chunk.Usage}
 			}
-			if len(chunk.Choices) > 0 && chunk.Choices[0].Delta.Content != "" {
-				out <- StreamChunk{Delta: chunk.Choices[0].Delta.Content}
+			if len(chunk.Choices) > 0 && (chunk.Choices[0].Delta.Content != "" || chunk.Choices[0].FinishReason != "") {
+				out <- StreamChunk{Delta: chunk.Choices[0].Delta.Content, FinishReason: chunk.Choices[0].FinishReason}
 			}
 			return nil
 		})
