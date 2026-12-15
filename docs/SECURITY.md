@@ -53,6 +53,10 @@ Streaming providers emit a terminal completion signal through the provider inter
 FuzeCLI cannot guarantee that arbitrary user code, dependencies, provider output, or a workspace is malware-free. Verification commands, agent test/build runners, and runtime-preview applications still execute code from the workspace under the current operating-system user and are not a sandbox. FuzeCLI removes common credential-bearing environment variables and credential-helper pointers before starting these subprocesses, but this does not prevent code from reading files or using other permissions available to that user. Review project scripts and use an OS-level sandbox/container for untrusted repositories. FuzeCLI limits what it executes automatically and restricts generated writes to the workspace boundary, but users should still use normal operating-system, dependency, source-control, and endpoint-security practices.
 
 
+## Workspace snapshots
+
+Snapshots include only regular, non-symlink workspace files and reject unsafe archive paths, symlinked restore parents, and non-regular restore targets. Snapshot creation and restoration are bounded to 500 files, 20 MiB per file, and 100 MiB total uncompressed data; archives are limited to 110 MiB. Retention keeps at most 20 archives and 500 MiB, pruning the oldest archives first.
+
 ## Outbound HTTP requests
 
 Agent HTTP requests to remote hosts require HTTPS, an exact hostname allowlist, and public DNS results. The HTTP transport resolves the destination again when dialing, rejects private, loopback, link-local, and reserved address ranges, and connects directly to a validated IP address so a DNS change between validation and connection cannot redirect the request to an internal service. Local HTTP requests are restricted to loopback addresses, including redirect targets. Environment-configured HTTP proxies are not used for these requests.
