@@ -111,11 +111,11 @@ func (p *Provider) ModelCapabilities(ctx context.Context, model string) (provide
 }
 
 func (p *Provider) Capabilities() provider.Capabilities {
-	return provider.Capabilities{
-		Streaming: true, StructuredJSON: true, ListModels: true,
-		MaxInputChars: p.maxInput, MaxOutputTokens: p.maxOutput,
-		JSONOutputTokens: p.jsonOutput,
-	}
+	capabilities := provider.ProviderPolicy(p.name).Capabilities
+	capabilities.MaxInputChars = p.maxInput
+	capabilities.MaxOutputTokens = p.maxOutput
+	capabilities.JSONOutputTokens = p.jsonOutput
+	return provider.NormalizeCapabilities(capabilities)
 }
 
 func (p *Provider) headers() map[string]string {
