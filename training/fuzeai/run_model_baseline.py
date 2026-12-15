@@ -75,6 +75,7 @@ def main() -> int:
     parser.add_argument("--max-new-tokens", type=int, default=512)
     parser.add_argument("--load-in-4bit", action="store_true", help="Requires CUDA and bitsandbytes")
     parser.add_argument("--adapter", type=str, default=None, help="Optional PEFT adapter path for a comparable run")
+    parser.add_argument("--adapter-base-revision", type=str, default=None, help="Immutable base revision recorded when this adapter was trained")
     args = parser.parse_args()
 
     if args.max_new_tokens < 1 or args.max_new_tokens > 8192:
@@ -92,10 +93,28 @@ def main() -> int:
         parser.error("--output must not overwrite the task dataset")
     if adapter_path and (output_path == adapter_path or adapter_path in output_path.parents):
         parser.error("--output must not be inside or overwrite the adapter artifact")
-    try:
-        adapter_hash = artifact_sha256(adapter_path) if adapter_path else None
-    except ValueError as exc:
-        parser.error(str(exc))
+    adapter_hash = None
+    adapter_base_model = None
+    if adapter_path:
+        if not args.adapter_base_revision or not re.fullmatch(r"[0-9a-fA-F]{40}", args.adapter_base_revision):
+            parser.error("--adapter-base-revision must be the full 40-character base commit SHA recorded during adapter training")
+        if args.adapter_base_revision.lower() != args.revision.lower():
+            parser.error("adapter training revision must match the benchmark base-model revision")
+        if not adapter_path.is_dir():
+            parser.error("--adapter must point to a PEFT adapter directory")
+        config_path = adapter_path / "adapter_config.json"
+        if not config_path.is_file():
+            parser.error("adapter directory is missing adapter_config.json")
+        try:
+            adapter_config = json.loads(config_path.read_text(encoding="utf-8"))
+            adapter_base_model = adapter_config.get("base_model_name_or_path")
+            if adapter_base_model != args.model:
+                parser.error(f"adapter was trained from {adapter_base_model!r}, not requested model {args.model!r}")
+            adapter_hash = artifact_sha256(adapter_path)
+        except (OSError, json.JSONDecodeError, ValueError) as exc:
+            parser.error(f"invalid adapter artifact: {exc}")
+    elif args.adapter_base_revision:
+        parser.error("--adapter-base-revision can only be used with --adapter")
 
     try:
         import torch
@@ -153,6 +172,8 @@ def main() -> int:
         "system_prompt": "You are FuzeAI, a practical coding assistant. Provide clear and secure solutions, state important assumptions, and never claim code was executed unless it actually was.",
         "adapter": str(adapter_path) if adapter_path else None,
         "adapter_sha256": adapter_hash,
+        "adapter_base_model": adapter_base_model,
+        "adapter_base_revision": args.adapter_base_revision,
         "tasks_path": str(tasks_path),
         "tasks_sha256": sha256(tasks_path),
         "task_count": len(tasks),
