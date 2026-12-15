@@ -49,13 +49,13 @@ func ChatResponseSchema() map[string]any {
 						"line_start": map[string]any{"type": "integer"},
 						"line_end":   map[string]any{"type": "integer"},
 					},
-					"required": []string{},
+					"required": []string{"path"},
 				},
 			},
 			"explanation": map[string]any{"type": "string"},
 			"commands":    map[string]any{"type": "array", "items": map[string]any{"type": "string"}},
 		},
-		"required": []string{},
+		"required": []string{"type"},
 	}
 }
 
