@@ -108,10 +108,10 @@ def validate_edit_files(files: Any) -> list[str]:
             errors.append(f"assistant_target_file_{index}_empty_path")
         else:
             portable = path.strip().replace("\\", "/")
-            if portable.startswith("/") or ":" in portable or "\\x00" in portable or any(part == ".." for part in portable.split("/")):
+            if portable.startswith("/") or ":" in portable or "\x00" in portable or any(part == ".." for part in portable.split("/")):
                 errors.append(f"assistant_target_file_{index}_unsafe_path")
         action = item.get("action", item.get("operation", "modify"))
-        if action not in {"create", "modify", "delete"}:
+        if not isinstance(action, str) or action not in {"create", "modify", "delete"}:
             errors.append(f"assistant_target_file_{index}_invalid_action")
         content = item.get("content", item.get("code", ""))
         if not isinstance(content, str):
@@ -172,6 +172,10 @@ def split_fingerprints(path: Path) -> dict[str, int]:
             except json.JSONDecodeError:
                 continue
             errors, _, fingerprint, _ = inspect_record(record, line_number)
+            if not errors:
+                assistant_messages = [message for message in record.get("messages", []) if isinstance(message, dict) and message.get("role") == "assistant" and isinstance(message.get("content"), str)]
+                if assistant_messages:
+                    errors.extend(validate_structured_assistant_target(assistant_messages[-1]["content"]))
             if not errors and fingerprint:
                 fingerprints.setdefault(fingerprint, line_number)
     return fingerprints
