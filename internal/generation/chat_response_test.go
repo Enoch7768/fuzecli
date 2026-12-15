@@ -53,6 +53,31 @@ func TestParseChatResponseFencedJSON(t *testing.T) {
 	}
 }
 
+func TestParseChatResponseRejectsProtocolTypesOutsideChatContract(t *testing.T) {
+	for _, responseType := range []string{"command", "analysis", "error", "progress", "unknown"} {
+		raw := `{"type":"` + responseType + `","response":"not a chat response","commands":["go test ./..."]}`
+		if _, err := ParseChatResponse(raw); err == nil || !strings.Contains(err.Error(), "unsupported chat response type") {
+			t.Fatalf("response type %q should be rejected explicitly, got %v", responseType, err)
+		}
+	}
+}
+
+func TestChatResponseSchemaAdvertisesOnlySupportedTypes(t *testing.T) {
+	schema := ChatResponseSchema()
+	properties, ok := schema["properties"].(map[string]any)
+	if !ok {
+		t.Fatalf("schema properties have unexpected type: %#v", schema["properties"])
+	}
+	typeSchema, ok := properties["type"].(map[string]any)
+	if !ok {
+		t.Fatalf("type schema has unexpected type: %#v", properties["type"])
+	}
+	values, ok := typeSchema["enum"].([]string)
+	if !ok || len(values) != 2 || values[0] != "chat" || values[1] != "edit" {
+		t.Fatalf("chat response schema advertises unsupported types: %#v", typeSchema["enum"])
+	}
+}
+
 func TestParseChatResponseIgnoresUnknownFields(t *testing.T) {
 	got, err := ParseChatResponse(`{"type":"chat","response":"Hello","unexpected":true}`)
 	if err != nil {
