@@ -335,38 +335,9 @@ func readProviderError(name string, resp *http.Response) error {
 }
 
 func classifyHTTPError(name string, status int, headers http.Header, body []byte) *provider.ProviderError {
-	message := strings.TrimSpace(string(body))
-	if message == "" {
-		message = http.StatusText(status)
+	err, ok := provider.ClassifyHTTPError(name, status, headers, body).(*provider.ProviderError)
+	if !ok {
+		return &provider.ProviderError{Kind: provider.ErrorUnknown, Provider: name, StatusCode: status, Message: "provider request failed"}
 	}
-	if len(message) > 4096 {
-		message = message[:4096]
-	}
-	kind := provider.ErrorBadRequest
-	switch status {
-	case http.StatusUnauthorized, http.StatusForbidden:
-		kind = provider.ErrorUnauthorized
-	case http.StatusNotFound:
-		kind = provider.ErrorModelNotFound
-	case http.StatusRequestTimeout, http.StatusTooManyRequests:
-		kind = provider.ErrorRateLimited
-	case http.StatusConflict:
-		kind = provider.ErrorOverloaded
-	default:
-		if status >= 500 {
-			kind = provider.ErrorProviderUnavailable
-		} else if status >= 400 {
-			kind = provider.ErrorBadRequest
-		}
-	}
-	retryAfter := 0
-	if value := strings.TrimSpace(headers.Get("Retry-After")); value != "" {
-		if seconds, err := strconv.Atoi(value); err == nil && seconds > 0 {
-			retryAfter = seconds
-		}
-	}
-	return &provider.ProviderError{
-		Kind: kind, Provider: name, StatusCode: status,
-		Message: message, RetryAfter: retryAfter,
-	}
+	return err
 }
