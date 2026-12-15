@@ -66,7 +66,8 @@ type requestBody struct {
 
 type responseBody struct {
 	Candidates []struct {
-		Content content `json:"content"`
+		Content      content `json:"content"`
+		FinishReason string  `json:"finishReason"`
 	} `json:"candidates"`
 }
 
@@ -250,7 +251,9 @@ func (p *Provider) Stream(ctx context.Context, messages []provider.Message, opts
 	request.Header.Set("Content-Type", "application/json")
 	request.Header.Set("x-goog-api-key", p.APIKey)
 	request.Header.Set("Accept", "text/event-stream")
-	response, err := p.HTTPClient.Do(request)
+	streamClient := *p.HTTPClient
+	streamClient.Timeout = 0
+	response, err := streamClient.Do(request)
 	if err != nil {
 		return nil, &provider.ProviderError{Kind: provider.ErrorProviderUnavailable, Provider: p.Name(), Message: "request failed", Err: err}
 	}
@@ -265,6 +268,7 @@ func (p *Provider) Stream(ctx context.Context, messages []provider.Message, opts
 		defer response.Body.Close()
 		scanner := bufio.NewScanner(response.Body)
 		scanner.Buffer(make([]byte, 0, 64<<10), 4<<20)
+		finished := false
 		for scanner.Scan() {
 			select {
 			case <-ctx.Done():
@@ -277,20 +281,41 @@ func (p *Provider) Stream(ctx context.Context, messages []provider.Message, opts
 				continue
 			}
 			data := strings.TrimSpace(strings.TrimPrefix(line, "data:"))
-			if data == "" || data == "[DONE]" {
+			if data == "" {
 				continue
+			}
+			if data == "[DONE]" {
+				finished = true
+				break
 			}
 			var result responseBody
-			if err := json.Unmarshal([]byte(data), &result); err != nil || len(result.Candidates) == 0 || len(result.Candidates[0].Content.Parts) == 0 {
+			if err := json.Unmarshal([]byte(data), &result); err != nil {
+				stream <- provider.StreamChunk{Error: fmt.Errorf("gemini: invalid stream event: %w", err)}
+				return
+			}
+			if len(result.Candidates) == 0 {
 				continue
 			}
-			delta := result.Candidates[0].Content.Parts[0].Text
-			if delta != "" {
-				stream <- provider.StreamChunk{Delta: delta}
+			candidate := result.Candidates[0]
+			if candidate.FinishReason != "" {
+				finished = true
+			}
+			if len(candidate.Content.Parts) > 0 {
+				delta := candidate.Content.Parts[0].Text
+				if delta != "" {
+					stream <- provider.StreamChunk{Delta: delta}
+				}
+			}
+			if finished {
+				break
 			}
 		}
 		if err := scanner.Err(); err != nil {
 			stream <- provider.StreamChunk{Error: fmt.Errorf("gemini stream read failed: %w", err)}
+			return
+		}
+		if !finished {
+			stream <- provider.StreamChunk{Error: fmt.Errorf("gemini stream ended without a finish reason")}
 			return
 		}
 		stream <- provider.StreamChunk{Done: true}
