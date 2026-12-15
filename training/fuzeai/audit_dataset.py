@@ -183,8 +183,9 @@ def nested_project_value(record: Any, field: str) -> str | None:
     return normalized or None
 
 
-def split_project_values(path: Path, field: str) -> dict[str, int]:
+def split_project_values(path: Path, field: str) -> tuple[dict[str, int], int]:
     projects: dict[str, int] = {}
+    missing = 0
     with path.open("r", encoding="utf-8-sig", errors="replace") as stream:
         for line_number, raw_line in enumerate(stream, 1):
             if not raw_line.strip():
@@ -202,7 +203,9 @@ def split_project_values(path: Path, field: str) -> dict[str, int]:
                 project = nested_project_value(record, field)
                 if project:
                     projects.setdefault(project, line_number)
-    return projects
+                else:
+                    missing += 1
+    return projects, missing
 
 
 def split_fingerprints(path: Path) -> dict[str, int]:
@@ -307,7 +310,9 @@ def main() -> int:
                     "fingerprint_sha256": fingerprint,
                 })
         if args.project_field:
-            comparison_projects = split_project_values(comparison_path, args.project_field)
+            comparison_projects, missing_projects = split_project_values(comparison_path, args.project_field)
+            if missing_projects:
+                counts["comparison_missing_project_field"] += missing_projects
             for project, source_line in source_projects.items():
                 if project in comparison_projects:
                     cross_project_overlaps.append({
@@ -352,7 +357,7 @@ def main() -> int:
     (out_dir / "cross_project_duplicates.jsonl").write_text("".join(json.dumps(row, ensure_ascii=False) + "\n" for row in cross_project_overlaps), encoding="utf-8")
     print(json.dumps(report, indent=2, ensure_ascii=False))
     print(f"\nWrote reports to: {out_dir}")
-    return 1 if counts["invalid_json"] or counts["schema_invalid"] or counts["missing_project_field"] or cross_split_overlaps or cross_project_overlaps else 0
+    return 1 if counts["invalid_json"] or counts["schema_invalid"] or counts["missing_project_field"] or counts["comparison_missing_project_field"] or cross_split_overlaps or cross_project_overlaps else 0
 
 
 if __name__ == "__main__":
