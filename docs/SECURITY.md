@@ -34,6 +34,10 @@ Model-provided shell commands are informational data only. FuzeCLI does not auto
 
 File replacement is performed through a temporary file followed by a rename. Conversation state and file hashes are stored locally in `.aicli/`.
 
+## Agent tool approvals
+
+Studio mutation approvals are scoped to the exact tool name and canonical JSON argument object, not merely to a tool category. The confirmation dialog displays the requested tool and arguments before the user approves them. An approval is consumed after one matching call and cannot authorize changed arguments or a repeated call. File deletions require separate path-specific confirmation, also consumed after use. Legacy tool-name-only approvals are rejected.
+
 ## Recovery
 
 FuzeCLI provides explicit local snapshots through `aicli snapshot` and restoration through `aicli restore`. Snapshots are stored under `.aicli/snapshots` with restrictive directory permissions. Restoring a snapshot is deliberately explicit and does not execute commands or remove unrelated workspace files.
