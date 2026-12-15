@@ -195,7 +195,9 @@ func (p *Provider) Stream(ctx context.Context, messages []provider.Message, opts
 	for key, value := range p.headers() {
 		req.Header.Set(key, value)
 	}
-	resp, err := p.client.Do(req)
+	streamClient := *p.client
+	streamClient.Timeout = 0
+	resp, err := streamClient.Do(req)
 	if err != nil {
 		return nil, &provider.ProviderError{Kind: provider.ErrorProviderUnavailable, Provider: p.name, Message: "stream request failed", Err: err}
 	}
