@@ -9,6 +9,8 @@ Run from the Kaggle notebook/runtime with the training JSONL available in the in
 ```bash
 python training/fuzeai/audit_dataset.py \
   /path/to/train.jsonl \
+  --compare-split /path/to/validation.jsonl \
+  --compare-split /path/to/test.jsonl \
   --out-dir /kaggle/working/FuzeAI/reports/dataset-audit
 ```
 
@@ -17,8 +19,9 @@ If the repository is not cloned in Kaggle, upload the script or run it from a re
 - `dataset_report.json`: input SHA-256, schema counts, unique normalized message count, approximate length distribution, limitations.
 - `rejected_rows.jsonl`: line numbers and rejection reasons/hashes; it does not copy raw rejected content.
 - `review_flags.jsonl`: heuristic secret/path-traversal/placeholder flags and row hashes for human review.
+- `cross_split_duplicates.jsonl`: exact normalized conversation overlaps against each supplied `--compare-split` file, with source and comparison line numbers.
 
-Exit code 1 means schema/JSON issues were found. Review flags are heuristics, not automatic proof of a defect. The source dataset is never modified. The approximate token estimate is not a tokenizer measurement. This first pass does not detect semantic near-duplicates or prove correctness.
+Exit code 1 means schema/JSON issues or exact cross-split overlaps were found. Structured assistant JSON targets are checked for the supported chat/edit types, required text or files, allowed edit actions, and safe relative paths. Plain-text assistant targets remain valid. Review flags are heuristics, not automatic proof of a defect. The source datasets are never modified. The approximate token estimate is not a tokenizer measurement. This pass does not detect semantic near-duplicates or project-level leakage when project identity is not represented in a known metadata field, and it does not prove answer correctness.
 
 ## 2. Pin and run the base-model generation baseline
 
