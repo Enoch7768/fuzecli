@@ -27,6 +27,7 @@ type Response struct {
 	Content      string
 	Model        string
 	ProviderName string
+	FinishReason string
 	Usage        Usage
 }
 
@@ -40,9 +41,10 @@ type Usage struct {
 
 type StreamChunk struct {
 	Delta string
-	Done  bool
-	Error error
-	Usage Usage
+	Done         bool
+	Error        error
+	FinishReason string
+	Usage        Usage
 }
 
 type Provider interface {
