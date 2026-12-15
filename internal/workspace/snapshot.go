@@ -373,14 +373,15 @@ func restoreSnapshotFile(root, rel string, data []byte) error {
 	if err := rejectSnapshotSymlinkComponents(root, target); err != nil {
 		return err
 	}
-	if err := os.Rename(tmpPath, target); err != nil && runtime.GOOS == "windows" {
+	renameErr := os.Rename(tmpPath, target)
+	if renameErr != nil && runtime.GOOS == "windows" {
 		if existing, statErr := os.Lstat(target); statErr == nil && existing.Mode().IsRegular() && existing.Mode()&os.ModeSymlink == 0 {
 			if removeErr := os.Remove(target); removeErr == nil {
-				err = os.Rename(tmpPath, target)
+				renameErr = os.Rename(tmpPath, target)
 			}
 		}
 	}
-	return err
+	return renameErr
 }
 
 func resolveSnapshotPath(root, rel string) (string, error) {
