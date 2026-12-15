@@ -475,8 +475,8 @@ func rejectSnapshotSymlinkComponents(root, target string) error {
 }
 
 func normalizeSnapshotPath(value string) string {
-	portable := strings.ReplaceAll(strings.TrimSpace(value), "\\", "/")
-	if portable == "" || strings.ContainsRune(portable, 0) || strings.HasPrefix(portable, "/") || hasSnapshotWindowsVolumePrefix(portable) {
+	portable := strings.ReplaceAll(value, "\\", "/")
+	if strings.TrimSpace(portable) == "" || strings.ContainsRune(portable, 0) || strings.ContainsAny(portable, ":<>\"|?*") || strings.HasPrefix(portable, "/") || hasSnapshotWindowsVolumePrefix(portable) {
 		return ""
 	}
 	for _, part := range strings.Split(portable, "/") {
