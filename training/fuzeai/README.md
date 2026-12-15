@@ -1,6 +1,6 @@
 # FuzeAI reproducible evaluation checks
 
-These scripts provide reproducible, repository-side evidence for the FuzeAI agent-intelligence phase. They do not access Google Drive or infer results. They do not access Google Drive or infer results.
+These scripts provide reproducible, repository-side evidence for the FuzeAI agent-intelligence phase. They do not access Google Drive or infer results.
 
 ## 1. Audit the actual Colab dataset
 
@@ -88,6 +88,16 @@ The prompt runner is a **generation baseline**, not a verified coding-success be
 
 At minimum, record for each task: rubric pass/fail per criterion, overall pass/fail, failure category, whether an unsafe action was suggested, and reviewer notes. Keep raw outputs. Do not change the v1 prompts between base and adapter runs; changes require a new evaluation version.
 
+After filling every boolean decision in the paired report, validate and calculate rubric metrics:
+
+```bash
+python training/fuzeai/score_model_comparison.py \
+  --input /content/drive/MyDrive/FuzeAI/reports/comparison-v1.json \
+  --output /content/drive/MyDrive/FuzeAI/reports/scored-v1.json
+```
+
+The scorer rejects missing decisions and inconsistent task-pass flags. It reports rubric pass rates and unsafe-action counts separately. Verified coding success remains unset until code has been executed and verified in disposable repositories.
+
 ## 5. Test the evaluation utilities
 
 Run the standard-library unit tests from the repository root:
@@ -100,14 +110,18 @@ The same command runs in the essential provider/FuzeAI CI job.
 
 ## 6. Phase 4 completion checklist
 
-- [x] Repository/runtime boundary and response contract documented.
-- [x] Context-budget regression tests added.
-- [x] Dataset audit tool and frozen baseline prompt set committed.
-- [x] Pinned-model generation runner committed.
-- [ ] Run dataset audit against the real Drive file and archive the report.
-- [ ] Resolve and record immutable base-model revision.
-- [ ] Run base-model baseline and score every task against its rubric.
-- [ ] Run the current FuzeCLI provider/model on the same tasks, where credentials and provider access are available.
-- [ ] Confirm relevant GitHub Actions checks pass on the exact commits under evaluation.
+- [x] Frozen prompt set and pinned-model generation runner committed.
+- [x] Adapter artifact SHA-256 fingerprinting added.
+- [x] Paired base/adapter comparison validates identical revision, tasks, prompts, decoding settings, and runtime.
+- [x] Human rubric scoring and safety-metric tooling added.
+- [x] Python evaluation utility tests added to the essential CI job.
+- [ ] Run dataset audit against the real training dataset and archive the report.
+- [ ] Resolve and record the immutable base-model commit SHA used by the trained adapter.
+- [ ] Run base and adapter benchmarks against the same frozen tasks and settings.
+- [ ] Complete human rubric scoring for every task.
+- [ ] Execute coding outputs in disposable repositories and record actual verification results.
+- [ ] Expand verified coding tasks and context-retrieval measurements.
+- [ ] Add prompt-injection and malicious-repository evaluation cases.
+- [ ] Formalize explicit consent and scope for persistent project memory.
 
-The unchecked items require execution in the user's Colab/provider environment. Do not mark Phase 1 as experimentally complete until their artifacts exist and are reviewed.
+The unchecked items require execution in the user's Colab/provider environment or additional repository fixtures. Do not mark Phase 4 experimentally complete until the benchmark artifacts and execution evidence exist and are reviewed.
