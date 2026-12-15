@@ -127,6 +127,46 @@ class DatasetSplitTests(unittest.TestCase):
             self.assertIn("use --overwrite", second.stderr)
             self.assertEqual((output / "train.jsonl").read_bytes(), before)
 
+    def test_rejects_non_finite_split_ratios(self):
+        with tempfile.TemporaryDirectory() as temp:
+            root = Path(temp)
+            source = root / "source.jsonl"
+            rows = []
+            for index in range(3):
+                rows.append({
+                    "messages": [
+                        {"role": "user", "content": f"Question {index}"},
+                        {"role": "assistant", "content": f"Answer {index}"},
+                    ],
+                    "metadata": {"project_id": f"project-{index}"},
+                })
+            self.write_rows(source, rows)
+            result = self.run_split(source, root / "splits", "--train-ratio", "nan")
+            self.assertEqual(result.returncode, 2)
+            self.assertIn("ratios must all be positive", result.stderr)
+
+    def test_never_overwrites_source_dataset(self):
+        with tempfile.TemporaryDirectory() as temp:
+            root = Path(temp)
+            output = root / "splits"
+            output.mkdir()
+            source = output / "train.jsonl"
+            rows = []
+            for index in range(3):
+                rows.append({
+                    "messages": [
+                        {"role": "user", "content": f"Question {index}"},
+                        {"role": "assistant", "content": f"Answer {index}"},
+                    ],
+                    "metadata": {"project_id": f"project-{index}"},
+                })
+            self.write_rows(source, rows)
+            before = source.read_bytes()
+            result = self.run_split(source, output, "--overwrite")
+            self.assertEqual(result.returncode, 2)
+            self.assertIn("must never overwrite the source", result.stderr)
+            self.assertEqual(source.read_bytes(), before)
+
     def test_rejects_duplicate_conversations(self):
         with tempfile.TemporaryDirectory() as temp:
             root = Path(temp)
