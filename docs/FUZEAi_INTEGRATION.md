@@ -15,11 +15,12 @@ The full model repository is [`r7194714R/FuzeAI-Final`](https://huggingface.co/r
 2. Enable a GPU accelerator and Internet access.
 3. Run the notebook cells from top to bottom.
 4. When prompted, enter a Hugging Face **read** token if the model repository is private. Do not commit or share the token.
-5. Wait for the API health check to pass, then run the tunnel cell and copy its HTTPS `trycloudflare.com` URL.
-6. In the terminal on your own computer, run:
+5. Wait for the API health check to pass. The endpoint prints a generated bearer token; copy it without sharing it.
+6. Run the tunnel cell and copy its HTTPS `trycloudflare.com` URL.
+7. In the terminal on your own computer, run:
 
    ```powershell
-   aicli fuzeai connect https://YOUR-URL.trycloudflare.com
+   aicli fuzeai connect https://YOUR-URL.trycloudflare.com --token YOUR_GENERATED_TOKEN
    aicli fuzeai status
    aicli chat
    ```
@@ -49,7 +50,7 @@ This path uses `r7194714R/fuzeai-qwen-7b-gguf:Q4_K_M` and caches the GGUF locall
 
 ## Connect and disconnect behavior
 
-When you run `aicli fuzeai connect https://YOUR-URL.trycloudflare.com`, FuzeCLI switches the `llamacpp` provider base URL to the remote endpoint and sets the model identifier to `r7194714R/FuzeAI-Final`. The server accepts OpenAI-compatible chat-completion requests; streaming is intentionally disabled so responses work through the temporary tunnel.
+When you run `aicli fuzeai connect https://YOUR-URL.trycloudflare.com --token YOUR_GENERATED_TOKEN`, FuzeCLI stores the bearer token in the `llamacpp` provider configuration, switches its base URL to the remote endpoint, and sets the model identifier to `r7194714R/FuzeAI-Final`. The endpoint requires bearer authentication for `/v1/models` and `/v1/chat/completions`. If `FUZEAi_API_TOKEN` is not set on the GPU runtime, the endpoint generates and prints a random token at startup. You can instead set `FUZEAi_API_TOKEN` through the runtime's secret/environment settings before starting the endpoint. Streaming is intentionally disabled so responses work through the temporary tunnel.
 
 Run `aicli fuzeai disconnect` to reset the model identifier and endpoint to the local GGUF mode. The model and tool execution remain separated: FuzeAI generates tool requests, while FuzeCLI validates and executes its registered workspace, terminal, Git, and GitHub tools locally.
 
@@ -69,6 +70,6 @@ The terminal asks for confirmation through FuzeCLI before a destructive deletion
 
 ## Remote endpoint security and limitations
 
-The notebook binds the API to loopback and uses a temporary Cloudflare Quick Tunnel. The URL is effectively a bearer secret: anyone who obtains it may submit inference requests. Do not publish it, share it broadly, or send private source code/secrets you do not want transmitted to the GPU notebook. Stop the tunnel when finished.
+The notebook binds the API to loopback and uses a temporary Cloudflare Quick Tunnel. The model endpoints require a separate bearer token; the token is stored locally in FuzeCLI's provider configuration and is cleared by `aicli fuzeai disconnect`. Keep both the tunnel URL and token private. Do not send source code or secrets you do not want transmitted to the GPU notebook. Stop the tunnel when finished.
 
 Quick Tunnels are temporary development tunnels, not always-on hosting. The URL changes between sessions; the service stops when the notebook process/session stops. The notebook uses a non-streaming endpoint; streaming/SSE is not supported. Kaggle/Colab GPU availability, memory limits, and session limits still apply.
