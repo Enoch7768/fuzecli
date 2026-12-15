@@ -362,10 +362,12 @@ func restoreSnapshotFile(root, rel string, data []byte) error {
 	if err := rejectSnapshotSymlinkComponents(root, target); err != nil {
 		return err
 	}
+	mode := os.FileMode(0644)
 	if existing, err := os.Lstat(target); err == nil {
 		if existing.Mode()&os.ModeSymlink != 0 || !existing.Mode().IsRegular() {
 			return fmt.Errorf("restore target is not a regular non-symlink file")
 		}
+		mode = existing.Mode().Perm()
 	} else if !os.IsNotExist(err) {
 		return err
 	}
@@ -376,6 +378,10 @@ func restoreSnapshotFile(root, rel string, data []byte) error {
 	tmpPath := tmp.Name()
 	defer os.Remove(tmpPath)
 	if _, err := tmp.Write(data); err != nil {
+		_ = tmp.Close()
+		return err
+	}
+	if err := tmp.Chmod(mode); err != nil {
 		_ = tmp.Close()
 		return err
 	}
