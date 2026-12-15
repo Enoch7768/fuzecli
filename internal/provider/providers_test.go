@@ -3,6 +3,7 @@ package provider_test
 import (
 	"context"
 	"errors"
+	"fmt"
 	"net/http"
 	"net/http/httptest"
 	"testing"
@@ -119,5 +120,68 @@ func TestLlamaCppSendsConfiguredBearerToken(t *testing.T) {
 	got, err := p.Send(context.Background(), nil, provider.RequestOptions{Model: "remote"})
 	if err != nil || got.Content != "authenticated" {
 		t.Fatalf("authenticated remote send failed: %#v %v", got, err)
+	}
+}
+
+
+func TestOpenAIRegistryContinuesTokenLimitedCompletion(t *testing.T) {
+	calls := 0
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		calls++
+		w.Header().Set("Content-Type", "application/json")
+		content, reason := "The first response looks complete.", "length"
+		if calls > 1 {
+			content, reason = " The continuation is complete.", "stop"
+		}
+		_, _ = fmt.Fprintf(w, `{"model":"test","choices":[{"message":{"content":%q},"finish_reason":%q}]}`, content, reason)
+	}))
+	defer server.Close()
+
+	p := openai.New("secret", server.URL)
+	registry := provider.NewRegistry([]string{"openai"}, map[string]string{"openai": "test"}, p)
+	response, err := registry.Send(context.Background(), "openai", []provider.Message{{Role: "user", Content: "write a file"}}, provider.RequestOptions{Model: "test", MaxTokens: 1000})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if calls != 2 {
+		t.Fatalf("provider calls = %d, want 2", calls)
+	}
+	if response.Content != "The first response looks complete. The continuation is complete." {
+		t.Fatalf("response = %q", response.Content)
+	}
+}
+
+func TestOpenAIStreamContinuesTokenLimitedCompletion(t *testing.T) {
+	calls := 0
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		calls++
+		w.Header().Set("Content-Type", "text/event-stream")
+		content, reason := "The first response looks complete.", "length"
+		if calls > 1 {
+			content, reason = " The continuation is complete.", "stop"
+		}
+		_, _ = fmt.Fprintf(w, "data: {\"choices\":[{\"delta\":{\"content\":%q},\"finish_reason\":%q}]}\n\n", content, reason)
+		_, _ = w.Write([]byte("data: [DONE]\n\n"))
+	}))
+	defer server.Close()
+
+	p := openai.New("secret", server.URL)
+	registry := provider.NewRegistry([]string{"openai"}, map[string]string{"openai": "test"}, p)
+	stream, err := registry.Stream(context.Background(), "openai", []provider.Message{{Role: "user", Content: "write a file"}}, provider.RequestOptions{Model: "test", MaxTokens: 1000})
+	if err != nil {
+		t.Fatal(err)
+	}
+	var content string
+	var done bool
+	for chunk := range stream {
+		if chunk.Error != nil { t.Fatal(chunk.Error) }
+		content += chunk.Delta
+		done = done || chunk.Done
+	}
+	if calls != 2 {
+		t.Fatalf("provider stream calls = %d, want 2", calls)
+	}
+	if !done || content != "The first response looks complete. The continuation is complete." {
+		t.Fatalf("stream content=%q done=%t", content, done)
 	}
 }
