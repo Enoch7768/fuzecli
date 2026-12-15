@@ -32,7 +32,7 @@ from typing import Any
 MODEL_ID = os.environ.get("FUZEAi_MODEL_ID", "r7194714R/FuzeAI-Final")
 HOST = os.environ.get("FUZEAi_HOST", "127.0.0.1")
 PORT = int(os.environ.get("FUZEAi_PORT", "8080"))
-MAX_NEW_TOKENS = int(os.environ.get("FUZEAi_MAX_NEW_TOKENS", "2048"))
+MAX_NEW_TOKENS = int(os.environ.get("FUZEAi_MAX_NEW_TOKENS", "8192"))
 
 
 def ensure_dependencies() -> None:
@@ -127,7 +127,7 @@ def main() -> None:
         messages: list[dict[str, Any]]
         temperature: float = 0.2
         top_p: float = 0.9
-        max_tokens: int | None = 1024
+        max_tokens: int | None = 4096
         stream: bool = False
         tools: list[dict[str, Any]] | None = None
         tool_choice: Any = None
