@@ -270,9 +270,6 @@ func debugProviders(ctx context.Context, a *App) {
 		fmt.Println("  !! Provider registry is unavailable.")
 		return
 	}
-	ctx, cancel := context.WithTimeout(ctx, 15*time.Second)
-	defer cancel()
-
 	names := make([]string, 0, len(a.Config.Providers))
 	for name := range a.Config.Providers {
 		names = append(names, name)
@@ -289,9 +286,10 @@ func debugProviders(ctx context.Context, a *App) {
 			fmt.Printf("  %-14s SKIP (API key missing)\n", name)
 			continue
 		}
-		started := time.Now()
-		models, err := a.Registry.ListModels(ctx, name)
-		elapsed := time.Since(started).Round(time.Millisecond)
+		checkCtx, cancel := context.WithTimeout(ctx, 8*time.Second)
+		health, err := a.Registry.Health(checkCtx, name)
+		cancel()
+		elapsed := health.Latency.Round(time.Millisecond)
 		if err != nil {
 			var pe *provider.ProviderError
 			if errors.As(err, &pe) {
@@ -302,7 +300,7 @@ func debugProviders(ctx context.Context, a *App) {
 			}
 			continue
 		}
-		fmt.Printf("  %-14s OK   models=%d after=%s\n", name, len(models), elapsed)
+		fmt.Printf("  %-14s OK   models=%d after=%s\n", name, health.ModelCount, elapsed)
 	}
 }
 
