@@ -84,11 +84,10 @@ func (s *Server) agentRun(w http.ResponseWriter, r *http.Request) {
 	runner:=agent.Runner{Sender:a.Registry,Tools:a.AgentTools}
 	result,err:=runner.Run(r.Context(),providerName,messages,provider.RequestOptions{Model:model,Temperature:0.2,MaxTokens:16000,BillingMode:req.BillingMode,RequestID:requestID},func(ctx context.Context,def agent.ToolDefinition,raw json.RawMessage)error{
 		deletions:=toolDeletionPaths(def.Name,raw)
-		missing:=[]string{}
-		for _,target:=range deletions {clean:=canonicalWorkspacePath(target);if !approvedDeletions[clean] {missing=append(missing,clean)}else{delete(approvedDeletions,clean)}}
+		missing:=consumeWorkspaceDeletionApprovals(approvedDeletions,deletions)
 		if len(missing)>0 {pendingDeletions=append(pendingDeletions,missing...);return fmt.Errorf("explicit FuzeCLI confirmation required before deleting: %s",strings.Join(missing,", "))}
 		required,_:=agent.RequiresToolApproval(def.Name,raw)
-		if required {key,valid:=toolApprovalKey(def.Name,raw);if !valid{return errors.New("tool arguments must be a JSON object")};if approved[key]{delete(approved,key)}else if !(def.Name=="workspace.apply_edits"&&len(deletions)>0&&toolRequestContainsOnlyDeletes(raw)){pendingApprovals=appendPendingToolApproval(pendingApprovals,def.Name,raw);return fmt.Errorf("explicit user approval required for this exact %s call",def.Name)}}
+		if required {if !consumeToolApproval(approved,def.Name,raw)&&!(def.Name=="workspace.apply_edits"&&len(deletions)>0&&toolRequestContainsOnlyDeletes(raw)){pendingApprovals=appendPendingToolApproval(pendingApprovals,def.Name,raw);return fmt.Errorf("explicit user approval required for this exact %s call",def.Name)}}
 		return nil
 	})
 	if len(pendingApprovals)>0||len(pendingDeletions)>0 {
@@ -115,6 +114,22 @@ func (s *Server) agentRun(w http.ResponseWriter, r *http.Request) {
 	_ = a.Store.AddMessage(provider.Message{Role:"assistant",Content:result.Response})
 	s.service.emitEvent(StudioEvent{RequestID:requestID,Type:"generation.completed",Phase:"complete",Message:"Agent finished",Provider:providerName,Model:model,Percent:100})
 	writeJSON(w,http.StatusOK,agentRunResponse{Content:result.Response,Steps:result.Steps,ToolCalls:result.ToolCalls,Provider:providerName,Model:model,WrittenFiles:written,Applied:len(written)>0,PendingApprovals:pendingApprovals})
+}
+
+func consumeToolApproval(approved map[string]bool, name string, raw json.RawMessage) bool {
+	key, ok := toolApprovalKey(name, raw)
+	if !ok || !approved[key] { return false }
+	delete(approved, key)
+	return true
+}
+
+func consumeWorkspaceDeletionApprovals(approved map[string]bool, paths []string) []string {
+	missing := make([]string, 0, len(paths))
+	for _, value := range paths {
+		clean := canonicalWorkspacePath(value)
+		if !approved[clean] { missing = append(missing, clean) } else { delete(approved, clean) }
+	}
+	return missing
 }
 
 func appendPendingToolApproval(values []toolApprovalRequest, name string, raw json.RawMessage) []toolApprovalRequest {
