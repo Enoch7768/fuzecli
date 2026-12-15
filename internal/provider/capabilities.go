@@ -49,7 +49,7 @@ func SupportsRequest(cap Capabilities, opts RequestOptions) bool {
 	if opts.JSONMode && !cap.StructuredOutput {
 		return false
 	}
-	if opts.JSONSchema != nil && !cap.JSONSchema {
+	if (opts.JSONSchema != nil || opts.RequireJSONSchema) && !cap.JSONSchema {
 		return false
 	}
 	if opts.RequireToolCalling && !cap.Tools {
