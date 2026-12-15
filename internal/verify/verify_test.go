@@ -8,6 +8,26 @@ import (
 	"testing"
 )
 
+func TestVerificationEnvironmentRemovesCredentialVariables(t *testing.T) {
+	input := []string{
+		"PATH=/usr/bin",
+		"HOME=/home/user",
+		"APP_ENV=test",
+		"OPENAI_API_KEY=secret",
+		"FUZECLI_API_TOKEN=secret",
+		"AWS_SECRET_ACCESS_KEY=secret",
+		"GITHUB_TOKEN=secret",
+		"DB_PASSWORD=secret",
+		"GOOGLE_APPLICATION_CREDENTIALS=/tmp/service-account.json",
+		"SSH_AUTH_SOCK=/tmp/agent.sock",
+	}
+	got := verificationEnvironment(input)
+	want := []string{"PATH=/usr/bin", "HOME=/home/user", "APP_ENV=test"}
+	if strings.Join(got, "\n") != strings.Join(want, "\n") {
+		t.Fatalf("verificationEnvironment() = %#v, want %#v", got, want)
+	}
+}
+
 func TestDetectGoProject(t *testing.T) {
 	root := t.TempDir()
 	if err := os.WriteFile(filepath.Join(root, "go.mod"), []byte("module example.com/test\n\ngo 1.25\n"), 0600); err != nil {
