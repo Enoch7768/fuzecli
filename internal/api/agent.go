@@ -50,7 +50,7 @@ func (s *Server) agentRun(w http.ResponseWriter, r *http.Request) {
 	if s==nil||s.service==nil||s.service.App==nil||s.service.App.Store==nil {writeError(w,http.StatusServiceUnavailable,"workspace is not initialized");return}
 	a:=s.service.App
 	if a.AgentTools==nil {writeError(w,http.StatusServiceUnavailable,"agent tool registry is not initialized");return}
-	r.Body=http.MaxBytesReader(w,r.Body,64<<10)
+	r.Body=http.MaxBytesReader(w,r.Body,3<<20)
 	decoder:=json.NewDecoder(r.Body);decoder.DisallowUnknownFields()
 	var req agentRunRequest
 	if err:=decoder.Decode(&req);err!=nil {writeError(w,http.StatusBadRequest,"invalid agent request");return}
@@ -143,7 +143,7 @@ func appendPendingToolApproval(values []toolApprovalRequest, name string, raw js
 
 func toolApprovalKey(name string, raw json.RawMessage) (string, bool) {
 	name = strings.TrimSpace(name)
-	if name == "" || len(raw) == 0 { return "", false }
+	if name == "" || len(raw) == 0 || len(raw) > agent.MaxToolArgumentsBytes { return "", false }
 	decoder := json.NewDecoder(strings.NewReader(string(raw)))
 	decoder.UseNumber()
 	var arguments map[string]any
