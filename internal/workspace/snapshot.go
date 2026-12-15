@@ -78,8 +78,14 @@ func (s *Store) CreateSnapshot(paths []string) (string, error) {
 	}
 
 	dir := filepath.Join(s.Root, ".aicli", "snapshots")
+	if err := rejectSnapshotSymlinkComponents(s.Root, dir); err != nil {
+		return "", err
+	}
 	if err := os.MkdirAll(dir, 0700); err != nil {
 		return "", fmt.Errorf("create snapshot directory: %w", err)
+	}
+	if err := rejectSnapshotSymlinkComponents(s.Root, dir); err != nil {
+		return "", err
 	}
 	name := time.Now().UTC().Format("20060102-150405.000000000") + ".zip"
 	target := filepath.Join(dir, name)
@@ -217,6 +223,9 @@ func (s *Store) LatestSnapshot() (string, error) {
 		return "", fmt.Errorf("workspace store is nil")
 	}
 	dir := filepath.Join(s.Root, ".aicli", "snapshots")
+	if err := rejectSnapshotSymlinkComponents(s.Root, dir); err != nil {
+		return "", err
+	}
 	entries, err := os.ReadDir(dir)
 	if os.IsNotExist(err) {
 		return "", fmt.Errorf("no snapshots exist")
