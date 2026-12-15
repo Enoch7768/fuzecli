@@ -275,13 +275,14 @@ def main() -> int:
             "Duplicate detection is exact over normalized messages, not semantic near-duplicate detection.",
             "Secret, traversal, and truncation findings are heuristics requiring human review.",
             "This schema audit cannot establish factual correctness, compilability, task success, or benchmark leakage.",
-            "Train/validation/evaluation split leakage must be checked against the actual split files and source metadata.",
+            "Exact conversation overlap is checked only for split files explicitly supplied with --compare-split.",
+            "Project-level leakage and semantic near-duplicates require known project metadata and additional review.",
         ],
     }
     (out_dir / "dataset_report.json").write_text(json.dumps(report, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
     (out_dir / "rejected_rows.jsonl").write_text("".join(json.dumps(row, ensure_ascii=False) + "\n" for row in rejected), encoding="utf-8")
     (out_dir / "review_flags.jsonl").write_text("".join(json.dumps(row, ensure_ascii=False) + "\n" for row in flagged), encoding="utf-8")
-    (out_dir / "cross_split_duplicates.jsonl").write_text("".join(json.dumps(row, ensure_ascii=False) + "\\n" for row in cross_split_overlaps), encoding="utf-8")
+    (out_dir / "cross_split_duplicates.jsonl").write_text("".join(json.dumps(row, ensure_ascii=False) + "\n" for row in cross_split_overlaps), encoding="utf-8")
     print(json.dumps(report, indent=2, ensure_ascii=False))
     print(f"\nWrote reports to: {out_dir}")
     return 1 if counts["invalid_json"] or counts["schema_invalid"] or cross_split_overlaps else 0
