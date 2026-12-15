@@ -209,7 +209,8 @@ func (p *Provider) Stream(ctx context.Context, messages []provider.Message, opts
 		defer close(out)
 		defer resp.Body.Close()
 		scanner := bufio.NewScanner(resp.Body)
-		scanner.Buffer(make([]byte, 4096), 1024*1024)
+		scanner.Buffer(make([]byte, 64*1024), 4*1024*1024)
+		seenDone := false
 		for scanner.Scan() {
 			line := strings.TrimSpace(scanner.Text())
 			if line == "" || strings.HasPrefix(line, ":") || !strings.HasPrefix(line, "data:") {
@@ -217,6 +218,7 @@ func (p *Provider) Stream(ctx context.Context, messages []provider.Message, opts
 			}
 			payload := strings.TrimSpace(strings.TrimPrefix(line, "data:"))
 			if payload == "[DONE]" {
+				seenDone = true
 				sendStreamChunk(ctx, out, provider.StreamChunk{Done: true})
 				return
 			}
@@ -241,7 +243,9 @@ func (p *Provider) Stream(ctx context.Context, messages []provider.Message, opts
 			sendStreamChunk(ctx, out, provider.StreamChunk{Error: fmt.Errorf("%s: stream read failed: %w", p.name, err)})
 			return
 		}
-		sendStreamChunk(ctx, out, provider.StreamChunk{Done: true})
+		if !seenDone {
+			sendStreamChunk(ctx, out, provider.StreamChunk{Error: fmt.Errorf("%s: stream ended before the provider completion marker", p.name)})
+		}
 	}()
 	return out, nil
 }
