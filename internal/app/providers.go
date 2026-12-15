@@ -33,4 +33,5 @@ func (a *App) ReloadProviders() {
 		defaults,
 		buildProviders(c)...,
 	)
+	a.Registry.SetExplicitFallback(c.AllowProviderFallback)
 }
