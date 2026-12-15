@@ -85,10 +85,10 @@ func (s *Server) agentRun(w http.ResponseWriter, r *http.Request) {
 	result,err:=runner.Run(r.Context(),providerName,messages,provider.RequestOptions{Model:model,Temperature:0.2,MaxTokens:16000,BillingMode:req.BillingMode,RequestID:requestID},func(ctx context.Context,def agent.ToolDefinition,raw json.RawMessage)error{
 		deletions:=toolDeletionPaths(def.Name,raw)
 		missing:=[]string{}
-		for _,target:=range deletions {if !approvedDeletions[canonicalWorkspacePath(target)] {missing=append(missing,canonicalWorkspacePath(target))}}
+		for _,target:=range deletions {clean:=canonicalWorkspacePath(target);if !approvedDeletions[clean] {missing=append(missing,clean)}else{delete(approvedDeletions,clean)}}
 		if len(missing)>0 {pendingDeletions=append(pendingDeletions,missing...);return fmt.Errorf("explicit FuzeCLI confirmation required before deleting: %s",strings.Join(missing,", "))}
 		required,_:=agent.RequiresToolApproval(def.Name,raw)
-		if required {key,valid:=toolApprovalKey(def.Name,raw);if !valid{return errors.New("tool arguments must be a JSON object")};if !approved[key]&&!(def.Name=="workspace.apply_edits"&&len(deletions)>0&&toolRequestContainsOnlyDeletes(raw)){pendingApprovals=appendPendingToolApproval(pendingApprovals,def.Name,raw);return fmt.Errorf("explicit user approval required for this exact %s call",def.Name)}}
+		if required {key,valid:=toolApprovalKey(def.Name,raw);if !valid{return errors.New("tool arguments must be a JSON object")};if approved[key]{delete(approved,key)}else if !(def.Name=="workspace.apply_edits"&&len(deletions)>0&&toolRequestContainsOnlyDeletes(raw)){pendingApprovals=appendPendingToolApproval(pendingApprovals,def.Name,raw);return fmt.Errorf("explicit user approval required for this exact %s call",def.Name)}}
 		return nil
 	})
 	if len(pendingApprovals)>0||len(pendingDeletions)>0 {
