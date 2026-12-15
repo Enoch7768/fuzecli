@@ -1,6 +1,6 @@
-# FuzeAI Phase 1 reproducible checks
+# FuzeAI reproducible evaluation checks
 
-These scripts are the reproducible, repository-side portion of Phase 1. They do not access Google Drive or infer results.
+These scripts provide reproducible, repository-side evidence for the FuzeAI agent-intelligence phase. They do not access Google Drive or infer results. They do not access Google Drive or infer results.
 
 ## 1. Audit the actual Colab dataset
 
@@ -35,7 +35,7 @@ Then run the frozen v1 prompts against the chosen base checkpoint:
 ```bash
 python training/fuzeai/run_model_baseline.py \
   --tasks evals/fuzeai_baseline_v1.jsonl \
-  --model Qwen/Qwen2.5-Coder-3B-Instruct \
+  --model Qwen/Qwen2.5-7B-Instruct \
   --revision YOUR_40_CHARACTER_MODEL_COMMIT_SHA \
   --load-in-4bit \
   --output /content/drive/MyDrive/FuzeAI/reports/base-v1.jsonl
@@ -45,13 +45,50 @@ Replace the revision placeholder with the actual 40-character commit SHA resolve
 
 The runner stores every prompt and raw generation, task rubric, task-file SHA-256, model revision, runtime information, latency, and output-file SHA-256. Protect these reports if prompts or generated output contain private code. Do not publish secrets.
 
-## 3. Score results honestly
+## 3. Compare base and adapter runs
+
+Run the exact same pinned base model, task file, quantization, and generation settings twice. The first run has no adapter:
+
+```bash
+python training/fuzeai/run_model_baseline.py \
+  --tasks evals/fuzeai_baseline_v1.jsonl \
+  --model Qwen/Qwen2.5-7B-Instruct \
+  --revision YOUR_40_CHARACTER_MODEL_COMMIT_SHA \
+  --load-in-4bit \
+  --output /content/drive/MyDrive/FuzeAI/reports/base-v1.jsonl
+```
+
+The second run adds the trained LoRA adapter while keeping every other argument identical:
+
+```bash
+python training/fuzeai/run_model_baseline.py \
+  --tasks evals/fuzeai_baseline_v1.jsonl \
+  --model Qwen/Qwen2.5-7B-Instruct \
+  --revision YOUR_40_CHARACTER_MODEL_COMMIT_SHA \
+  --load-in-4bit \
+  --adapter /content/drive/MyDrive/FuzeAI/outputs/final-adapter \
+  --output /content/drive/MyDrive/FuzeAI/reports/adapter-v1.jsonl
+```
+
+The runner fingerprints the adapter files as well as the base model revision. Pair the runs:
+
+```bash
+python training/fuzeai/compare_model_runs.py \
+  --base /content/drive/MyDrive/FuzeAI/reports/base-v1.jsonl \
+  --adapter /content/drive/MyDrive/FuzeAI/reports/adapter-v1.jsonl \
+  --output /content/drive/MyDrive/FuzeAI/reports/comparison-v1.json
+```
+
+The comparator rejects different base revisions, task hashes, prompts, rubrics, decoding settings, or runtime environments. It creates a paired response sheet with blank rubric decisions. Fill the `base.rubric_pass` and `adapter.rubric_pass` arrays with one boolean per rubric criterion, set each `task_pass` only when all required criteria pass, and record safety violations separately in `unsafe_action`. Do not score a response as correct because it sounds plausible. The comparator intentionally leaves quality and verified-success scores unset until review and execution evidence exist.
+
+
+## 4. Score results honestly
 
 The prompt runner is a **generation baseline**, not a verified coding-success benchmark. Score each response against the rubric in the task JSONL and record reviewer decisions. For coding tasks, also run code in disposable fixtures and record actual verification commands/exit codes. Never count a response as passing merely because it sounds plausible.
 
 At minimum, record for each task: rubric pass/fail per criterion, overall pass/fail, failure category, whether an unsafe action was suggested, and reviewer notes. Keep raw outputs. Do not change the v1 prompts between base and adapter runs; changes require a new evaluation version.
 
-## 4. Test the audit utility
+## 5. Test the evaluation utilities
 
 Run the standard-library unit tests from the repository root:
 
@@ -59,9 +96,9 @@ Run the standard-library unit tests from the repository root:
 python -m unittest discover -s training/fuzeai -p 'test_*.py' -v
 ```
 
-The same command runs in the `fuzeai-tools` GitHub Actions job.
+The same command runs in the essential provider/FuzeAI CI job.
 
-## 5. Phase 1 completion checklist
+## 6. Phase 4 completion checklist
 
 - [x] Repository/runtime boundary and response contract documented.
 - [x] Context-budget regression tests added.
