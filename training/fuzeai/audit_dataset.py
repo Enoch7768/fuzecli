@@ -88,10 +88,100 @@ def inspect_record(record: Any, line_number: int) -> tuple[list[str], list[str],
     return errors, sorted(set(flags)), hashlib.sha256(canonical.encode("utf-8")).hexdigest(), estimate_tokens("".join(m["content"] for m in normalized))
 
 
+def validate_edit_files(files: Any) -> list[str]:
+    errors: list[str] = []
+    if isinstance(files, dict):
+        entries = [{"path": path, "content": content} for path, content in files.items()]
+    elif isinstance(files, list):
+        entries = files
+    else:
+        return ["assistant_target_files_not_array_or_object"]
+    if not entries:
+        return ["assistant_target_edit_without_files"]
+
+    for index, item in enumerate(entries):
+        if not isinstance(item, dict):
+            errors.append(f"assistant_target_file_{index}_not_object")
+            continue
+        path = item.get("path", item.get("file", item.get("filename")))
+        if not isinstance(path, str) or not path.strip():
+            errors.append(f"assistant_target_file_{index}_empty_path")
+        else:
+            portable = path.strip().replace("\\", "/")
+            if portable.startswith("/") or ":" in portable or "\\x00" in portable or any(part == ".." for part in portable.split("/")):
+                errors.append(f"assistant_target_file_{index}_unsafe_path")
+        action = item.get("action", item.get("operation", "modify"))
+        if action not in {"create", "modify", "delete"}:
+            errors.append(f"assistant_target_file_{index}_invalid_action")
+        content = item.get("content", item.get("code", ""))
+        if not isinstance(content, str):
+            errors.append(f"assistant_target_file_{index}_content_not_string")
+        elif action == "delete" and content:
+            errors.append(f"assistant_target_file_{index}_delete_has_content")
+    return errors
+
+
+def validate_structured_assistant_target(content: str) -> list[str]:
+    candidate = content.strip()
+    if candidate.startswith("```json"):
+        candidate = candidate[len("```json"):].strip()
+        if candidate.endswith("```"):
+            candidate = candidate[:-3].strip()
+    elif not candidate.startswith("{"):
+        return []
+
+    try:
+        target = json.loads(candidate)
+    except json.JSONDecodeError:
+        return ["assistant_target_invalid_json"]
+    if not isinstance(target, dict):
+        return ["assistant_target_not_object"]
+
+    response_type = target.get("type")
+    if response_type is None:
+        response_type = "edit" if any(key in target for key in ("files", "changes", "edits", "patches")) else "chat"
+    if not isinstance(response_type, str):
+        return ["assistant_target_invalid_type"]
+    response_type = response_type.strip().lower()
+    if response_type in {"edits", "change", "changes", "patch", "patches", "code"}:
+        response_type = "edit"
+    if response_type in {"text", "answer", "message", "response"}:
+        response_type = "chat"
+    if response_type not in {"chat", "edit"}:
+        return ["assistant_target_unsupported_type"]
+
+    errors: list[str] = []
+    if response_type == "chat":
+        text_values = (target.get("response"), target.get("message"), target.get("explanation"))
+        if not any(isinstance(value, str) and value.strip() for value in text_values):
+            errors.append("assistant_target_chat_without_text")
+    files = target.get("files", target.get("changes", target.get("edits", target.get("patches"))))
+    if response_type == "edit" or files is not None:
+        errors.extend(validate_edit_files(files))
+    return errors
+
+
+def split_fingerprints(path: Path) -> dict[str, int]:
+    fingerprints: dict[str, int] = {}
+    with path.open("r", encoding="utf-8-sig", errors="replace") as stream:
+        for line_number, raw_line in enumerate(stream, 1):
+            if not raw_line.strip():
+                continue
+            try:
+                record = json.loads(raw_line)
+            except json.JSONDecodeError:
+                continue
+            errors, _, fingerprint, _ = inspect_record(record, line_number)
+            if not errors and fingerprint:
+                fingerprints.setdefault(fingerprint, line_number)
+    return fingerprints
+
+
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("input", type=Path, help="Source JSONL; never modified")
     parser.add_argument("--out-dir", type=Path, default=Path("fuzeai-audit-report"))
+    parser.add_argument("--compare-split", action="append", type=Path, default=[], help="Other split JSONL file; may be supplied more than once to detect exact cross-split leakage")
     args = parser.parse_args()
 
     source = args.input.expanduser().resolve()
@@ -107,6 +197,11 @@ def main() -> int:
     line_count = 0
     token_estimates: list[int] = []
     valid_records = 0
+    cross_split_overlaps: list[dict[str, Any]] = []
+    comparison_paths = [path.expanduser().resolve() for path in args.compare_split]
+    for comparison_path in comparison_paths:
+        if not comparison_path.is_file():
+            parser.error(f"comparison split does not exist: {comparison_path}")
 
     with source.open("r", encoding="utf-8-sig", errors="replace") as stream:
         for line_number, raw_line in enumerate(stream, 1):
@@ -123,6 +218,10 @@ def main() -> int:
                 continue
 
             errors, flags, fingerprint, tokens = inspect_record(record, line_number)
+            if not errors:
+                assistant_messages = [message for message in record.get("messages", []) if isinstance(message, dict) and message.get("role") == "assistant" and isinstance(message.get("content"), str)]
+                if assistant_messages:
+                    errors.extend(validate_structured_assistant_target(assistant_messages[-1]["content"]))
             if errors:
                 counts["schema_invalid"] += 1
                 rejected.append({"line": line_number, "reasons": errors, "raw_sha256": hashlib.sha256(raw_line.encode()).hexdigest()})
@@ -140,8 +239,21 @@ def main() -> int:
                 counts["records_with_review_flags"] += 1
                 flagged.append({"line": line_number, "flags": flags, "raw_sha256": hashlib.sha256(raw_line.encode()).hexdigest()})
 
+    for comparison_path in comparison_paths:
+        comparison = split_fingerprints(comparison_path)
+        for fingerprint, source_line in duplicate_lines.items():
+            if fingerprint in comparison:
+                cross_split_overlaps.append({
+                    "source_line": source_line,
+                    "comparison_path": str(comparison_path),
+                    "comparison_line": comparison[fingerprint],
+                    "fingerprint_sha256": fingerprint,
+                })
+
     report = {
-        "report_version": 1,
+        "report_version": 2,
+        "cross_split_overlap_count": len(cross_split_overlaps),
+        "compared_split_paths": [str(path) for path in comparison_paths],
         "source_path": str(source),
         "source_sha256": digest(source),
         "nonblank_jsonl_lines": line_count,
@@ -165,9 +277,10 @@ def main() -> int:
     (out_dir / "dataset_report.json").write_text(json.dumps(report, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
     (out_dir / "rejected_rows.jsonl").write_text("".join(json.dumps(row, ensure_ascii=False) + "\n" for row in rejected), encoding="utf-8")
     (out_dir / "review_flags.jsonl").write_text("".join(json.dumps(row, ensure_ascii=False) + "\n" for row in flagged), encoding="utf-8")
+    (out_dir / "cross_split_duplicates.jsonl").write_text("".join(json.dumps(row, ensure_ascii=False) + "\\n" for row in cross_split_overlaps), encoding="utf-8")
     print(json.dumps(report, indent=2, ensure_ascii=False))
     print(f"\nWrote reports to: {out_dir}")
-    return 1 if counts["invalid_json"] or counts["schema_invalid"] else 0
+    return 1 if counts["invalid_json"] or counts["schema_invalid"] or cross_split_overlaps else 0
 
 
 if __name__ == "__main__":
