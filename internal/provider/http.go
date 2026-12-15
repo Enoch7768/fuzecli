@@ -74,6 +74,8 @@ func ClassifyHTTPError(providerName string, status int, headers http.Header, bod
 		kind = ErrorRateLimited
 	case http.StatusPaymentRequired:
 		kind = ErrorQuotaExceeded
+	case http.StatusConflict:
+		kind = ErrorOverloaded
 	case http.StatusBadGateway, http.StatusServiceUnavailable, http.StatusGatewayTimeout, http.StatusNetworkAuthenticationRequired, 529:
 		kind = ErrorProviderUnavailable
 	case http.StatusBadRequest, http.StatusUnprocessableEntity:
