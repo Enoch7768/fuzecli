@@ -32,6 +32,8 @@ class ModelRunComparisonTests(unittest.TestCase):
             },
             "adapter": adapter,
             "adapter_sha256": "c" * 64 if adapter else None,
+            "adapter_base_model": "Qwen/Qwen2.5-Coder-3B-Instruct" if adapter else None,
+            "adapter_base_revision": revision if adapter else None,
         }
         generation = {
             "record_type": "generation",
