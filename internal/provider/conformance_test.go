@@ -279,3 +279,43 @@ func TestRegistryStreamEventsEmitsNormalizedLifecycle(t *testing.T) {
 		t.Fatalf("stream content = %q, want ok", content)
 	}
 }
+
+type modelProfileConformanceProvider struct {
+	conformanceProvider
+}
+
+func (p modelProfileConformanceProvider) ModelCapabilities(ctx context.Context, model string) (Capabilities, error) {
+	if err := ctx.Err(); err != nil {
+		return Capabilities{}, err
+	}
+	if model == "text-only" {
+		return Capabilities{Streaming: true, StructuredJSON: false, ListModels: true, MaxInputChars: 1000, MaxOutputTokens: 100}, nil
+	}
+	return Capabilities{Streaming: true, StructuredJSON: true, ListModels: true, MaxInputChars: 2000, MaxOutputTokens: 200}, nil
+}
+
+func TestRegistryUsesModelSpecificCapabilityProfiles(t *testing.T) {
+	p := modelProfileConformanceProvider{conformanceProvider{name: "profiled"}}
+	registry := NewRegistry(nil, map[string]string{"profiled": "json-model"}, p)
+
+	textCapabilities, err := registry.ModelCapabilities(context.Background(), p.Name(), "text-only")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if textCapabilities.StructuredJSON || textCapabilities.MaxOutputTokens != 100 {
+		t.Fatalf("unexpected text-only profile: %#v", textCapabilities)
+	}
+
+	jsonCapabilities, err := registry.ModelCapabilities(context.Background(), p.Name(), "json-model")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !jsonCapabilities.StructuredJSON || jsonCapabilities.MaxOutputTokens != 200 {
+		t.Fatalf("unexpected JSON model profile: %#v", jsonCapabilities)
+	}
+
+	_, err = registry.Send(context.Background(), p.Name(), []Message{{Role: "user", Content: "return JSON"}}, RequestOptions{Model: "text-only", JSONMode: true})
+	if err == nil {
+		t.Fatal("expected JSON request to be rejected for text-only model")
+	}
+}
