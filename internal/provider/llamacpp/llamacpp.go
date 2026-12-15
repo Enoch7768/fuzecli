@@ -10,6 +10,10 @@ import (
 type Provider struct{ inner *openai.Provider }
 
 func New(baseURL string) *Provider {
+	return NewWithAPIKey("", baseURL)
+}
+
+func NewWithAPIKey(apiKey, baseURL string) *Provider {
 	baseURL = strings.TrimRight(strings.TrimSpace(baseURL), "/")
 	if baseURL == "" {
 		baseURL = "http://localhost:8080"
@@ -20,7 +24,7 @@ func New(baseURL string) *Provider {
 	if !strings.HasSuffix(baseURL, "/v1") {
 		baseURL += "/v1"
 	}
-	return &Provider{inner: openai.New("", baseURL)}
+	return &Provider{inner: openai.New(apiKey, baseURL)}
 }
 func (p *Provider) Name() string { return "llamacpp" }
 func (p *Provider) Send(ctx context.Context, m []provider.Message, o provider.RequestOptions) (*provider.Response, error) {
