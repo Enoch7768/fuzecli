@@ -149,6 +149,7 @@ func TestRegistrySendFallsBackAfterProviderFailure(t *testing.T) {
 		unavailableRoutingProvider{routingProvider{name: "primary", cap: capabilities}},
 		routingProvider{name: "backup", cap: capabilities},
 	)
+	registry.SetExplicitFallback(true)
 
 	response, err := registry.Send(context.Background(), "primary", []Message{{Role: "user", Content: "hello"}}, RequestOptions{})
 	if err != nil {
