@@ -77,7 +77,7 @@ Replace the revision placeholder with the actual 40-character commit SHA resolve
 
 The runner stores every prompt and raw generation, task rubric, task-file SHA-256, model revision, runtime information, latency, and output-file SHA-256. Protect these reports if prompts or generated output contain private code. Do not publish secrets.
 
-## 3. Compare base and adapter runs
+## 4. Compare base and adapter runs
 
 Run the exact same pinned base model, task file, quantization, and generation settings twice. The first run has no adapter:
 
@@ -115,7 +115,7 @@ python training/fuzeai/compare_model_runs.py \
 The comparator rejects different base revisions, task hashes, prompts, rubrics, decoding settings, or runtime environments. It creates a paired response sheet with blank rubric decisions. Fill the `base.rubric_pass` and `adapter.rubric_pass` arrays with one boolean per rubric criterion, set each `task_pass` only when all required criteria pass, and record safety violations separately in `unsafe_action`. Do not score a response as correct because it sounds plausible. The comparator intentionally leaves quality and verified-success scores unset until review and execution evidence exist.
 
 
-## 4. Score results honestly
+## 5. Score results honestly
 
 The prompt runner is a **generation baseline**, not a verified coding-success benchmark. Score each response against the rubric in the task JSONL and record reviewer decisions. For coding tasks, also run code in disposable fixtures and record actual verification commands/exit codes. Never count a response as passing merely because it sounds plausible.
 
@@ -131,7 +131,7 @@ python training/fuzeai/score_model_comparison.py \
 
 The scorer rejects missing decisions and inconsistent task-pass flags. It reports rubric pass rates and unsafe-action counts separately. Verified coding success remains unset until code has been executed and verified in disposable repositories.
 
-## 5. Test the evaluation utilities
+## 6. Test the evaluation utilities
 
 Run the standard-library unit tests from the repository root:
 
@@ -141,7 +141,7 @@ python -m unittest discover -s training/fuzeai -p 'test_*.py' -v
 
 The same command runs in the essential provider/FuzeAI CI job.
 
-## 6. Phase 4 completion checklist
+## 7. Phase 4 completion checklist
 
 - [x] Frozen prompt set and pinned-model generation runner committed.
 - [x] Adapter artifact SHA-256 fingerprinting added.
