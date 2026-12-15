@@ -230,7 +230,7 @@ func (p *Provider) Send(ctx context.Context, messages []provider.Message, opts p
 	if len(result.Candidates[0].Content.Parts) == 0 {
 		return nil, fmt.Errorf("gemini: response contained no text parts")
 	}
-	return &provider.Response{Content: result.Candidates[0].Content.Parts[0].Text, Model: opts.Model, ProviderName: p.Name()}, nil
+	return &provider.Response{Content: result.Candidates[0].Content.Parts[0].Text, Model: opts.Model, ProviderName: p.Name(), FinishReason: result.Candidates[0].FinishReason}, nil
 }
 
 func (p *Provider) Stream(ctx context.Context, messages []provider.Message, opts provider.RequestOptions) (<-chan provider.StreamChunk, error) {
@@ -302,9 +302,11 @@ func (p *Provider) Stream(ctx context.Context, messages []provider.Message, opts
 			}
 			if len(candidate.Content.Parts) > 0 {
 				delta := candidate.Content.Parts[0].Text
-				if delta != "" {
-					stream <- provider.StreamChunk{Delta: delta}
+				if delta != "" || candidate.FinishReason != "" {
+					stream <- provider.StreamChunk{Delta: delta, FinishReason: candidate.FinishReason}
 				}
+			} else if candidate.FinishReason != "" {
+				stream <- provider.StreamChunk{FinishReason: candidate.FinishReason}
 			}
 			if finished {
 				break
