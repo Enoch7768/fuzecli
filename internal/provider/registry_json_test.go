@@ -192,10 +192,20 @@ func (p *fallbackSuccessProvider) Send(context.Context, []Message, RequestOption
 	return &Response{Content: "Fallback response", Model: "test-model", ProviderName: p.Name()}, nil
 }
 
+func TestRegistryDoesNotCrossProviderFallbackByDefault(t *testing.T) {
+	primary := &unavailableModelProvider{}
+	fallback := &fallbackSuccessProvider{}
+	r := NewRegistry([]string{"unavailable-test", "fallback-test"}, map[string]string{"unavailable-test": "bad-model", "fallback-test": "test-model"}, primary, fallback)
+	if _, err := r.Send(context.Background(), "unavailable-test", []Message{{Role: "user", Content: "hello"}}, RequestOptions{Model: "bad-model"}); err == nil {
+		t.Fatal("explicit provider selection must not silently fall back to another provider")
+	}
+}
+
 func TestRegistryFallsBackWhenModelIsUnavailable(t *testing.T) {
 	primary := &unavailableModelProvider{}
 	fallback := &fallbackSuccessProvider{}
 	r := NewRegistry([]string{"unavailable-test", "fallback-test"}, map[string]string{"unavailable-test": "bad-model", "fallback-test": "test-model"}, primary, fallback)
+	r.SetExplicitFallback(true)
 	got, err := r.Send(context.Background(), "unavailable-test", []Message{{Role: "user", Content: "hello"}}, RequestOptions{Model: "bad-model"})
 	if err != nil {
 		t.Fatalf("Send returned error: %v", err)
