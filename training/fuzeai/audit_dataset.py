@@ -346,7 +346,7 @@ def main() -> int:
             "Secret, traversal, and truncation findings are heuristics requiring human review.",
             "This schema audit cannot establish factual correctness, compilability, task success, or benchmark leakage.",
             "Exact conversation overlap is checked only for split files explicitly supplied with --compare-split.",
-            "Project-level leakage is checked only when --group-field identifies the correct group metadata field.",
+            "Scenario-group leakage is checked only when --group-field identifies the correct scenario-family/cluster metadata field.",
             "Semantic near-duplicates and benchmark-answer leakage require additional review.",
         ],
     }
