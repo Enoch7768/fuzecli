@@ -33,8 +33,9 @@ type req struct {
 	Stream      bool               `json:"stream,omitempty"`
 }
 type resp struct {
-	Model   string `json:"model"`
-	Content []struct {
+	Model      string `json:"model"`
+	StopReason string `json:"stop_reason"`
+	Content    []struct {
 		Text string `json:"text"`
 	} `json:"content"`
 }
@@ -68,7 +69,7 @@ func (p *Provider) Send(ctx context.Context, m []provider.Message, o provider.Re
 	if len(out.Content) == 0 {
 		return nil, fmt.Errorf("anthropic: response contained no content")
 	}
-	return &provider.Response{Content: out.Content[0].Text, Model: out.Model, ProviderName: p.Name()}, nil
+	return &provider.Response{Content: out.Content[0].Text, Model: out.Model, ProviderName: p.Name(), FinishReason: out.StopReason}, nil
 }
 func (p *Provider) Stream(ctx context.Context, m []provider.Message, o provider.RequestOptions) (<-chan provider.StreamChunk, error) {
 	sys, msgs := norm(m)
@@ -97,6 +98,7 @@ func (p *Provider) Stream(ctx context.Context, m []provider.Message, o provider.
 		defer res.Body.Close()
 		s := bufio.NewScanner(res.Body)
 		s.Buffer(make([]byte, 0, 64<<10), 4<<20)
+		finished := false
 		for s.Scan() {
 			line := strings.TrimSpace(strings.TrimPrefix(s.Text(), "data:"))
 			if line == "" {
@@ -105,16 +107,29 @@ func (p *Provider) Stream(ctx context.Context, m []provider.Message, o provider.
 			var v struct {
 				Type  string `json:"type"`
 				Delta struct {
-					Text string `json:"text"`
+					Text       string `json:"text"`
+					StopReason string `json:"stop_reason"`
 				} `json:"delta"`
 			}
-			if json.Unmarshal([]byte(line), &v) == nil && v.Delta.Text != "" {
-				ch <- provider.StreamChunk{Delta: v.Delta.Text}
+			if err := json.Unmarshal([]byte(line), &v); err != nil {
+				ch <- provider.StreamChunk{Error: fmt.Errorf("anthropic: invalid stream event: %w", err)}
+				return
+			}
+			if v.Delta.Text != "" || v.Delta.StopReason != "" {
+				ch <- provider.StreamChunk{Delta: v.Delta.Text, FinishReason: v.Delta.StopReason}
 			}
 			if v.Type == "message_stop" {
+				finished = true
 				ch <- provider.StreamChunk{Done: true}
 				return
 			}
+		}
+		if err := s.Err(); err != nil {
+			ch <- provider.StreamChunk{Error: fmt.Errorf("anthropic: stream read failed: %w", err)}
+			return
+		}
+		if !finished {
+			ch <- provider.StreamChunk{Error: fmt.Errorf("anthropic: stream ended before message_stop")}
 		}
 	}()
 	return ch, nil
