@@ -47,8 +47,11 @@ func TestCapabilitiesOf(t *testing.T) {
 func TestCapabilitiesOfLegacyProvider(t *testing.T) {
 	p := conformanceProvider{name: "legacy"}
 	got := CapabilitiesOf(p)
-	if got.Streaming || got.StructuredOutput || got.JSONSchema || got.Tools || got.Vision || got.Audio || got.Embeddings || got.ModelListing {
-		t.Fatalf("legacy provider must not receive optimistic capability defaults: %#v", got)
+	if !got.Streaming || !got.StructuredOutput || !got.ListModels || !got.ModelListing {
+		t.Fatalf("legacy baseline defaults = %#v", got)
+	}
+	if got.JSONSchema || got.Tools || got.Vision || got.Audio || got.Reasoning || got.Embeddings || got.PromptCaching || got.ContextCaching || got.ParallelToolCalls {
+		t.Fatalf("legacy provider advertised advanced capabilities without a profile: %#v", got)
 	}
 }
 
