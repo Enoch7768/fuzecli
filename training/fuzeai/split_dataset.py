@@ -5,6 +5,7 @@ from __future__ import annotations
 import argparse
 import hashlib
 import json
+import math
 import random
 import sys
 from collections import defaultdict
@@ -69,7 +70,7 @@ def main() -> int:
         "validation": args.validation_ratio,
         "test": args.test_ratio,
     }
-    if any(value <= 0 for value in ratios.values()) or abs(sum(ratios.values()) - 1.0) > 1e-6:
+    if any(not math.isfinite(value) or value <= 0 for value in ratios.values()) or abs(sum(ratios.values()) - 1.0) > 1e-6:
         parser.error("train, validation, and test ratios must all be positive and sum to 1")
 
     source = args.input.expanduser().resolve()
