@@ -172,7 +172,7 @@ func TestSnapshotRetentionIsBounded(t *testing.T) {
 }
 
 func TestNormalizeSnapshotPathRejectsWindowsTraversal(t *testing.T) {
-	for _, value := range []string{"..\\secret.txt", "C:\\secret.txt", "\\\\server\\share\\file.txt", "src/../secret.txt"} {
+	for _, value := range []string{"..\\secret.txt", "C:\\secret.txt", "file.txt:secret", "\\\\server\\share\\file.txt", "src/../secret.txt"} {
 		if got := normalizeSnapshotPath(value); got != "" {
 			t.Errorf("normalizeSnapshotPath(%q) = %q, want rejection", value, got)
 		}
