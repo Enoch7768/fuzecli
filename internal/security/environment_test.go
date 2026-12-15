@@ -10,6 +10,7 @@ func TestSubprocessEnvironmentStripsCredentialsAndAuthPointers(t *testing.T) {
 		"PATH=/usr/bin",
 		"HOME=/home/user",
 		"APP_ENV=test",
+		"XDG_SESSION_TYPE=wayland",
 		"OPENAI_API_KEY=secret",
 		"FUZECLI_API_TOKEN=secret",
 		"AWS_SECRET_ACCESS_KEY=secret",
@@ -23,7 +24,7 @@ func TestSubprocessEnvironmentStripsCredentialsAndAuthPointers(t *testing.T) {
 		"KUBECONFIG=/home/user/.kube/config",
 		"GIT_ASKPASS=/tmp/git-askpass",
 	}
-	want := []string{"PATH=/usr/bin", "HOME=/home/user", "APP_ENV=test"}
+	want := []string{"PATH=/usr/bin", "HOME=/home/user", "APP_ENV=test", "XDG_SESSION_TYPE=wayland"}
 	if got := SubprocessEnvironment(input); !reflect.DeepEqual(got, want) {
 		t.Fatalf("SubprocessEnvironment() = %#v, want %#v", got, want)
 	}
