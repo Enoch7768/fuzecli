@@ -3,6 +3,11 @@ package providerfactory
 import (
 	"github.com/Enoch7768/fuzecli/internal/config"
 	"github.com/Enoch7768/fuzecli/internal/provider"
+	"github.com/Enoch7768/fuzecli/internal/provider/anthropic"
+	"github.com/Enoch7768/fuzecli/internal/provider/gemini"
+	"github.com/Enoch7768/fuzecli/internal/provider/groq"
+	"github.com/Enoch7768/fuzecli/internal/provider/llamacpp"
+	"github.com/Enoch7768/fuzecli/internal/provider/openai"
 	"github.com/Enoch7768/fuzecli/internal/provider/ai21"
 	"github.com/Enoch7768/fuzecli/internal/provider/alephalpha"
 	"github.com/Enoch7768/fuzecli/internal/provider/baseten"
@@ -59,7 +64,12 @@ import (
 
 func New(c config.Config) []provider.Provider {
 	p := func(name string) config.ProviderConfig { return c.Providers[name] }
-	return []provider.Provider{
+	providers := []provider.Provider{
+		openai.New(p("openai").APIKey, p("openai").BaseURL),
+		gemini.New(p("gemini").APIKey, p("gemini").BaseURL),
+		groq.New(p("groq").APIKey, p("groq").BaseURL),
+		anthropic.New(p("anthropic").APIKey, p("anthropic").BaseURL),
+		llamacpp.NewWithAPIKey(p("llamacpp").APIKey, p("llamacpp").BaseURL),
 		openrouter.New(p("openrouter").APIKey, p("openrouter").BaseURL),
 		together.New(p("together").APIKey, p("together").BaseURL),
 		fireworks.New(p("fireworks").APIKey, p("fireworks").BaseURL),
@@ -113,4 +123,5 @@ func New(c config.Config) []provider.Provider {
 		custom2.New(p("custom-2").APIKey, p("custom-2").BaseURL),
 		custom3.New(p("custom-3").APIKey, p("custom-3").BaseURL),
 	}
+	return providers
 }
