@@ -109,7 +109,7 @@ var (
 	ErrUnauthorized        = errors.New("provider unauthorized")
 	ErrProviderUnavailable = errors.New("provider unavailable")
 	ErrRequestTooLarge     = errors.New("provider request too large")
-	ErrModelNotFound       = errors.New("provider model not found")
+	ErrModelNotFound       = errors.New("provider model not found")\n\tErrQuotaExceeded       = errors.New("provider quota exceeded")
 )
 
 func ClassifyError(err error) error {
