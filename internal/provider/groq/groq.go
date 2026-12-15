@@ -69,7 +69,9 @@ func (p *Provider) Stream(ctx context.Context, messages []provider.Message, opts
 	req, err := http.NewRequestWithContext(ctx, http.MethodPost, p.BaseURL+"/chat/completions", strings.NewReader(string(body)))
 	if err != nil { return nil, err }
 	for key, value := range p.headers() { req.Header.Set(key, value) }
-	resp, err := p.HTTPClient.Do(req)
+	streamClient := *p.HTTPClient
+	streamClient.Timeout = 0
+	resp, err := streamClient.Do(req)
 	if err != nil { return nil, &provider.ProviderError{Kind: provider.ErrorProviderUnavailable, Provider: p.Name(), Message: "request failed", Err: err} }
 	if resp.StatusCode < 200 || resp.StatusCode >= 300 { err := provider.ParseHTTPResponseError(resp, p.Name()); _ = resp.Body.Close(); return nil, err }
 	ch := make(chan provider.StreamChunk)
