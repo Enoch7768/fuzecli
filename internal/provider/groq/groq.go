@@ -45,6 +45,7 @@ type chatResponse struct {
 	Model string `json:"model"`
 	Choices []struct {
 		Message struct { Content string `json:"content"` } `json:"message"`
+		FinishReason string `json:"finish_reason"`
 	} `json:"choices"`
 	Usage struct {
 		Prompt int `json:"prompt_tokens"`
@@ -59,7 +60,7 @@ func (p *Provider) Send(ctx context.Context, messages []provider.Message, opts p
 	err := provider.DoJSON(ctx, p.HTTPClient, http.MethodPost, p.BaseURL+"/chat/completions", p.headers(), chatRequest{Model: opts.Model, Messages: messages, Temperature: opts.Temperature, MaxCompletionTokens: opts.MaxTokens, ResponseFormat: p.responseFormat(opts)}, &out, p.Name())
 	if err != nil { return nil, err }
 	if len(out.Choices) == 0 { return nil, fmt.Errorf("groq: response contained no choices") }
-	return &provider.Response{Content: out.Choices[0].Message.Content, Model: out.Model, ProviderName: p.Name(), Usage: provider.Usage{PromptTokens: out.Usage.Prompt, CompletionTokens: out.Usage.Completion, TotalTokens: out.Usage.Total}}, nil
+	return &provider.Response{Content: out.Choices[0].Message.Content, Model: out.Model, ProviderName: p.Name(), FinishReason: out.Choices[0].FinishReason, Usage: provider.Usage{PromptTokens: out.Usage.Prompt, CompletionTokens: out.Usage.Completion, TotalTokens: out.Usage.Total}}, nil
 }
 
 func (p *Provider) Stream(ctx context.Context, messages []provider.Message, opts provider.RequestOptions) (<-chan provider.StreamChunk, error) {
@@ -84,9 +85,9 @@ func (p *Provider) Stream(ctx context.Context, messages []provider.Message, opts
 			if !strings.HasPrefix(line, "data:") { continue }
 			data := strings.TrimSpace(strings.TrimPrefix(line, "data:"))
 			if data == "[DONE]" { seenDone = true; ch <- provider.StreamChunk{Done: true}; return }
-			var event struct { Choices []struct { Delta struct { Content string `json:"content"` } `json:"delta"` } `json:"choices"` }
+			var event struct { Choices []struct { Delta struct { Content string `json:"content"` } `json:"delta"`; FinishReason string `json:"finish_reason"` } `json:"choices"` }
 			if err := json.Unmarshal([]byte(data), &event); err != nil { ch <- provider.StreamChunk{Error: fmt.Errorf("groq: parse stream event: %w", err)}; return }
-			if len(event.Choices) > 0 && event.Choices[0].Delta.Content != "" { ch <- provider.StreamChunk{Delta: event.Choices[0].Delta.Content} }
+			if len(event.Choices) > 0 && (event.Choices[0].Delta.Content != "" || event.Choices[0].FinishReason != "") { ch <- provider.StreamChunk{Delta: event.Choices[0].Delta.Content, FinishReason: event.Choices[0].FinishReason} }
 		}
 		if err := scanner.Err(); err != nil { ch <- provider.StreamChunk{Error: fmt.Errorf("groq: stream read failed: %w", err)}; return }
 		if !seenDone { ch <- provider.StreamChunk{Error: fmt.Errorf("groq: stream ended before [DONE]")} }
