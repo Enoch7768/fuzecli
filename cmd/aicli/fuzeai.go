@@ -42,8 +42,8 @@ func fuzeAICommand(args []string) error {
 	case "start", "run":
 		return startFuzeAI(args[1:])
 	case "connect":
-		if len(args) != 2 && len(args) != 4 {
-			return fmt.Errorf("usage: aicli fuzeai connect https://YOUR-TUNNEL.trycloudflare.com [--token TOKEN]")
+		if len(args) != 4 {
+			return fmt.Errorf("usage: aicli fuzeai connect https://YOUR-TUNNEL.trycloudflare.com --token TOKEN")
 		}
 		token := ""
 		if len(args) == 4 {
@@ -213,6 +213,9 @@ func connectFuzeAI(rawURL string) error {
 
 func connectFuzeAIWithToken(rawURL, apiToken string) error {
 	apiToken = strings.TrimSpace(apiToken)
+	if apiToken == "" {
+		return fmt.Errorf("remote FuzeAI requires a bearer token; copy the token printed by the endpoint and pass --token")
+	}
 	if strings.ContainsAny(apiToken, "\r\n") {
 		return fmt.Errorf("FuzeAI API token must be a single-line value")
 	}
@@ -395,7 +398,7 @@ Usage:
   aicli fuzeai install               Install the llama.cpp runtime
   aicli fuzeai setup                 Configure local FuzeAI
   aicli fuzeai start [options]       Start the local model server
-  aicli fuzeai connect <https-url>   Connect to a Kaggle/tunnel endpoint
+  aicli fuzeai connect <https-url> --token TOKEN   Connect to an authenticated Kaggle/tunnel endpoint
   aicli fuzeai disconnect            Reset endpoint to local mode
   aicli fuzeai status                Check the configured model server
   aicli fuzeai help                  Show these commands
@@ -411,7 +414,7 @@ Local setup:
   aicli chat
 
 Remote Kaggle endpoint:
-  aicli fuzeai connect https://YOUR-TUNNEL.trycloudflare.com
+  aicli fuzeai connect https://YOUR-TUNNEL.trycloudflare.com --token YOUR_GENERATED_TOKEN
   aicli fuzeai status
   aicli fuzeai disconnect
 
