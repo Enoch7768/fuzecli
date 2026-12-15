@@ -84,7 +84,7 @@ func TestConnectFuzeAIRemoteEndpoint(t *testing.T) {
 	if err := connectFuzeAI("http://example.trycloudflare.com"); err == nil {
 		t.Fatal("expected insecure HTTP endpoint to be rejected")
 	}
-	if err := connectFuzeAI("https://demo.trycloudflare.com"); err != nil {
+	if err := connectFuzeAIWithToken("https://demo.trycloudflare.com", "test-fuzeai-token"); err != nil {
 		t.Fatalf("connect remote FuzeAI: %v", err)
 	}
 	got, err := config.Load()
@@ -100,6 +100,9 @@ func TestConnectFuzeAIRemoteEndpoint(t *testing.T) {
 	if got.Providers["llamacpp"].DefaultModel != fuzeAIRemoteModel {
 		t.Fatalf("model = %q, want remote model %q", got.Providers["llamacpp"].DefaultModel, fuzeAIRemoteModel)
 	}
+	if got.Providers["llamacpp"].APIKey != "test-fuzeai-token" {
+		t.Fatal("remote FuzeAI bearer token was not saved")
+	}
 	if err := disconnectFuzeAI(); err != nil {
 		t.Fatalf("disconnect remote FuzeAI: %v", err)
 	}
@@ -112,6 +115,9 @@ func TestConnectFuzeAIRemoteEndpoint(t *testing.T) {
 	}
 	if got.Providers["llamacpp"].DefaultModel != fuzeAIModel {
 		t.Fatalf("disconnect model = %q, want local model %q", got.Providers["llamacpp"].DefaultModel, fuzeAIModel)
+	}
+	if got.Providers["llamacpp"].APIKey != "" {
+		t.Fatal("disconnect must clear the remote bearer token")
 	}
 }
 
