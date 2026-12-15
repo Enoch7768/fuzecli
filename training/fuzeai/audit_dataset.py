@@ -156,7 +156,7 @@ def validate_structured_assistant_target(content: str) -> list[str]:
         if not any(isinstance(value, str) and value.strip() for value in text_values):
             errors.append("assistant_target_chat_without_text")
     files = target.get("files", target.get("changes", target.get("edits", target.get("patches"))))
-    if response_type == "edit" or files is not None:
+    if response_type == "edit" or files:
         errors.extend(validate_edit_files(files))
     return errors
 
