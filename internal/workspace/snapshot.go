@@ -302,7 +302,11 @@ func (s *Store) RestoreSnapshot(snapshot string) ([]string, error) {
 	if err != nil {
 		return nil, err
 	}
-	var restored []string
+	type pendingRestore struct {
+		rel  string
+		data []byte
+	}
+	pending := make([]pendingRestore, 0, len(zr.File))
 	seen := make(map[string]struct{}, len(zr.File))
 	var totalBytes uint64
 	for _, entry := range zr.File {
@@ -310,42 +314,50 @@ func (s *Store) RestoreSnapshot(snapshot string) ([]string, error) {
 			continue
 		}
 		if entry.Mode()&os.ModeSymlink != 0 || !entry.Mode().IsRegular() {
-			return restored, fmt.Errorf("snapshot entry %q is not a regular file", entry.Name)
+			return nil, fmt.Errorf("snapshot entry %q is not a regular file", entry.Name)
 		}
 		rel := normalizeSnapshotPath(entry.Name)
 		if rel == "" || rel == ".aicli" || strings.HasPrefix(rel, ".aicli/") {
-			return restored, fmt.Errorf("snapshot contains an unsafe path %q", entry.Name)
+			return nil, fmt.Errorf("snapshot contains an unsafe path %q", entry.Name)
 		}
 		if _, ok := seen[rel]; ok {
-			return restored, fmt.Errorf("snapshot contains duplicate path %q", rel)
+			return nil, fmt.Errorf("snapshot contains duplicate path %q", rel)
 		}
 		seen[rel] = struct{}{}
 		if policy.Ignored(rel) {
 			continue
 		}
 		if entry.UncompressedSize64 > maxSnapshotFileBytes {
-			return restored, fmt.Errorf("snapshot entry %q exceeds the per-file size limit", rel)
+			return nil, fmt.Errorf("snapshot entry %q exceeds the per-file size limit", rel)
 		}
 		totalBytes += entry.UncompressedSize64
 		if totalBytes > maxSnapshotTotalBytes {
-			return restored, fmt.Errorf("snapshot exceeds the total uncompressed size limit")
+			return nil, fmt.Errorf("snapshot exceeds the total uncompressed size limit")
+		}
+		if _, err := resolveSnapshotPath(root, rel); err != nil {
+			return nil, fmt.Errorf("snapshot entry %q: %w", rel, err)
 		}
 		reader, err := entry.Open()
 		if err != nil {
-			return restored, err
+			return nil, err
 		}
 		data, readErr := io.ReadAll(io.LimitReader(reader, maxSnapshotFileBytes+1))
 		_ = reader.Close()
 		if readErr != nil {
-			return restored, readErr
+			return nil, readErr
 		}
 		if int64(len(data)) > maxSnapshotFileBytes || uint64(len(data)) != entry.UncompressedSize64 {
-			return restored, fmt.Errorf("snapshot entry %q has an invalid or excessive uncompressed size", rel)
+			return nil, fmt.Errorf("snapshot entry %q has an invalid or excessive uncompressed size", rel)
 		}
-		if err := restoreSnapshotFile(root, rel, data); err != nil {
-			return restored, fmt.Errorf("restore %s: %w", rel, err)
+		pending = append(pending, pendingRestore{rel: rel, data: data})
+	}
+
+	restored := make([]string, 0, len(pending))
+	for _, item := range pending {
+		if err := restoreSnapshotFile(root, item.rel, item.data); err != nil {
+			return restored, fmt.Errorf("restore %s: %w", item.rel, err)
 		}
-		restored = append(restored, rel)
+		restored = append(restored, item.rel)
 	}
 	return restored, nil
 }
