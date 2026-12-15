@@ -907,6 +907,7 @@ func (r *Registry) continueStream(ctx context.Context, name string, messages []M
 		continuations := 0
 		for {
 			finished := false
+			finishReason := ""
 			var usage Usage
 			for chunk := range current {
 				if chunk.Error != nil {
@@ -920,9 +921,12 @@ func (r *Registry) continueStream(ctx context.Context, name string, messages []M
 				usage.TotalTokens += chunk.Usage.TotalTokens
 				usage.CostUSD += maxNonNegativeFloat(chunk.Usage.CostUSD)
 				usage.Estimated = usage.Estimated || chunk.Usage.Estimated
-				if chunk.Delta != "" {
+				if chunk.FinishReason != "" {
+					finishReason = chunk.FinishReason
+				}
+				if chunk.Delta != "" || chunk.FinishReason != "" {
 					combined.WriteString(chunk.Delta)
-					out <- StreamChunk{Delta: chunk.Delta, Usage: chunk.Usage}
+					out <- StreamChunk{Delta: chunk.Delta, FinishReason: chunk.FinishReason, Usage: chunk.Usage}
 				}
 				if chunk.Done {
 					finished = true
@@ -950,14 +954,15 @@ func (r *Registry) continueStream(ctx context.Context, name string, messages []M
 				out <- StreamChunk{Error: streamErr}
 				return
 			}
-			if continuations >= 16 && responseNeedsContinuation(partial) {
-				streamErr := fmt.Errorf("%s: response remained incomplete after 16 continuation attempts", name)
+			needsContinuation := finishReasonRequiresContinuation(finishReason) || responseNeedsContinuation(partial)
+			if continuations >= 16 && needsContinuation {
+				streamErr := fmt.Errorf("%s: response remained incomplete after 16 continuation attempts (finish reason: %s)", name, finishReason)
 				event := TelemetryEvent{RequestID: opts.RequestID, Time: time.Now(), Provider: name, Model: opts.Model, LatencyMs: time.Since(started).Milliseconds(), Streaming: true, Success: false, Error: streamErr.Error()}
 				r.recordTelemetry(event, streamErr)
 				out <- StreamChunk{Error: streamErr}
 				return
 			}
-			if !responseNeedsContinuation(partial) {
+			if !needsContinuation {
 				usage = normalizeUsage(usage, messages, combined.String())
 				event := TelemetryEvent{RequestID: opts.RequestID, Time: time.Now(), Provider: name, Model: opts.Model, PromptTokens: uint64(nonNegativeInt(usage.PromptTokens)), CompletionTokens: uint64(nonNegativeInt(usage.CompletionTokens)), TotalTokens: uint64(nonNegativeInt(usage.TotalTokens)), Estimated: usage.Estimated, LatencyMs: time.Since(started).Milliseconds(), Streaming: true, Success: true}
 				r.recordTelemetry(event, nil)
@@ -982,7 +987,7 @@ func (r *Registry) continueStream(ctx context.Context, name string, messages []M
 }
 
 func (r *Registry) continueResponse(ctx context.Context, name string, messages []Message, opts RequestOptions, response *Response) (*Response, error) {
-	if response == nil || !responseNeedsContinuation(response.Content) {
+	if response == nil || (!finishReasonRequiresContinuation(response.FinishReason) && !responseNeedsContinuation(response.Content)) {
 		return response, nil
 	}
 	combined := response.Content
@@ -1003,19 +1008,29 @@ func (r *Registry) continueResponse(ctx context.Context, name string, messages [
 		if next.ProviderName != "" {
 			response.ProviderName = next.ProviderName
 		}
+		response.FinishReason = next.FinishReason
 		response.Usage.PromptTokens += next.Usage.PromptTokens
 		response.Usage.CompletionTokens += next.Usage.CompletionTokens
 		response.Usage.TotalTokens += next.Usage.TotalTokens
 		response.Usage.CostUSD += maxNonNegativeFloat(next.Usage.CostUSD)
 		response.Usage.Estimated = response.Usage.Estimated || next.Usage.Estimated
-		if !responseNeedsContinuation(combined) {
+		if !finishReasonRequiresContinuation(response.FinishReason) && !responseNeedsContinuation(combined) {
 			return response, nil
 		}
 	}
-	if responseNeedsContinuation(combined) {
-		return nil, fmt.Errorf("%s: response remained incomplete after 16 continuation attempts", name)
+	if finishReasonRequiresContinuation(response.FinishReason) || responseNeedsContinuation(combined) {
+		return nil, fmt.Errorf("%s: response remained incomplete after 16 continuation attempts (finish reason: %s)", name, response.FinishReason)
 	}
 	return response, nil
+}
+
+func finishReasonRequiresContinuation(reason string) bool {
+	switch strings.ToLower(strings.TrimSpace(reason)) {
+	case "length", "max_tokens", "max_output_tokens", "token_limit", "model_length":
+		return true
+	default:
+		return false
+	}
 }
 
 func responseNeedsContinuation(text string) bool {
