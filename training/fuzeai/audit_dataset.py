@@ -57,8 +57,9 @@ def inspect_record(record: Any, line_number: int) -> tuple[list[str], list[str],
             continue
         role = message.get("role")
         content = message.get("content")
-        if role not in {"system", "user", "assistant"}:
+        if not isinstance(role, str) or role not in {"system", "user", "assistant"}:
             errors.append(f"message_{index}_unsupported_role")
+            role = "invalid"
         if not isinstance(content, str) or not content.strip():
             errors.append(f"message_{index}_empty_or_nonstring_content")
             continue
