@@ -9,15 +9,20 @@ SCRIPT = Path(__file__).with_name("audit_dataset.py")
 
 
 class DatasetAuditTests(unittest.TestCase):
-    def run_audit(self, rows):
+    def run_audit(self, rows, compare_splits=None):
         temp = tempfile.TemporaryDirectory()
         self.addCleanup(temp.cleanup)
         root = Path(temp.name)
         source = root / "train.jsonl"
         source.write_text("".join(json.dumps(row) + "\n" for row in rows), encoding="utf-8")
         output = root / "report"
+        command = [sys.executable, str(SCRIPT), str(source), "--out-dir", str(output)]
+        for index, split_rows in enumerate(compare_splits or []):
+            split_path = root / f"compare-{index}.jsonl"
+            split_path.write_text("".join(json.dumps(row) + "\n" for row in split_rows), encoding="utf-8")
+            command.extend(["--compare-split", str(split_path)])
         result = subprocess.run(
-            [sys.executable, str(SCRIPT), str(source), "--out-dir", str(output)],
+            command,
             capture_output=True,
             text=True,
             check=False,
@@ -73,6 +78,38 @@ class DatasetAuditTests(unittest.TestCase):
         self.assertEqual(result.returncode, 1, result.stderr)
         self.assertEqual(report["counts"]["schema_invalid"], 1)
         self.assertIn("message_0_unsupported_role", rejected[0])
+
+    def test_rejects_malformed_structured_edit_targets(self):
+        row = {
+            "messages": [
+                {"role": "user", "content": "Make a file edit."},
+                {
+                    "role": "assistant",
+                    "content": json.dumps({
+                        "type": "edit",
+                        "files": [{"path": "src/../secret.txt", "action": "execute", "content": "bad"}],
+                    }),
+                },
+            ],
+            "metadata": {},
+        }
+        result, report, rejected, _ = self.run_audit([row])
+        self.assertEqual(result.returncode, 1, result.stderr)
+        self.assertEqual(report["counts"]["schema_invalid"], 1)
+        self.assertIn("assistant_target_file_0_unsafe_path", rejected[0])
+        self.assertIn("assistant_target_file_0_invalid_action", rejected[0])
+
+    def test_detects_exact_cross_split_leakage(self):
+        row = {
+            "messages": [
+                {"role": "user", "content": "Explain this function."},
+                {"role": "assistant", "content": "It returns the value."},
+            ],
+            "metadata": {"project": "sample"},
+        }
+        result, report, _, _ = self.run_audit([row], compare_splits=[[row]])
+        self.assertEqual(result.returncode, 1, result.stderr)
+        self.assertEqual(report["cross_split_overlap_count"], 1)
 
     def test_deduplicates_normalized_messages_and_flags_secret_pattern(self):
         row = {
