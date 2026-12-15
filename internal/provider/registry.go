@@ -364,13 +364,14 @@ func (r *Registry) Stream(ctx context.Context, name string, messages []Message, 
 }
 
 func (r *Registry) StreamEvents(ctx context.Context, name string, messages []Message, opts RequestOptions) (<-chan StreamEvent, error) {
-	stream, err := r.Stream(ctx, name, messages, opts)
-	if err != nil {
-		return nil, err
-	}
 	requestID := strings.TrimSpace(opts.RequestID)
 	if requestID == "" {
 		requestID = fmt.Sprintf("%s-%d-%d", name, time.Now().UnixNano(), requestSequence.Add(1))
+	}
+	opts.RequestID = requestID
+	stream, err := r.Stream(ctx, name, messages, opts)
+	if err != nil {
+		return nil, err
 	}
 	out := make(chan StreamEvent)
 	go func() {
