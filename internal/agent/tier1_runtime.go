@@ -499,16 +499,20 @@ func validateResolvedHTTPAddresses(ips []net.IP, allowLoopback bool) error {
 }
 
 func restrictedHTTPTransport(allowLoopback bool) *http.Transport {
+	return restrictedHTTPTransportWithLookup(allowLoopback, func(ctx context.Context, host string) ([]net.IP, error) {
+		return net.DefaultResolver.LookupIP(ctx, "ip", host)
+	})
+}
+
+func restrictedHTTPTransportWithLookup(allowLoopback bool, lookup func(context.Context, string) ([]net.IP, error)) *http.Transport {
 	return &http.Transport{
 		Proxy: nil,
 		DialContext: func(ctx context.Context, network, address string) (net.Conn, error) {
 			host, port, err := net.SplitHostPort(address)
 			if err != nil { return nil, err }
 			if strings.Contains(host, "%") { return nil, errors.New("scoped IP addresses are not permitted") }
-			resolved, err := net.DefaultResolver.LookupIPAddr(ctx, host)
+			ips, err := lookup(ctx, host)
 			if err != nil { return nil, err }
-			ips := make([]net.IP, 0, len(resolved))
-			for _, item := range resolved { ips = append(ips, item.IP) }
 			if err := validateResolvedHTTPAddresses(ips, allowLoopback); err != nil { return nil, err }
 			var lastErr error
 			for _, ip := range ips {
