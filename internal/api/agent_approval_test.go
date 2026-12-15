@@ -68,6 +68,9 @@ func TestToolApprovalKeyRejectsInvalidArguments(t *testing.T) {
 	if _, ok := toolApprovalKey(" ", json.RawMessage(`{}`)); ok {
 		t.Fatal("blank tool name was accepted")
 	}
+	if _, ok := toolApprovalKey("terminal.run", json.RawMessage(strings.Repeat("x", agent.MaxToolArgumentsBytes+1))); ok {
+		t.Fatal("oversized tool arguments were accepted")
+	}
 }
 
 func TestPendingToolApprovalsAreDeduplicatedByExactCall(t *testing.T) {
