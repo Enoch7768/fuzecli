@@ -67,10 +67,11 @@ python training/fuzeai/run_model_baseline.py \
   --revision YOUR_40_CHARACTER_MODEL_COMMIT_SHA \
   --load-in-4bit \
   --adapter /path/to/final-adapter \
+  --adapter-base-revision YOUR_40_CHARACTER_MODEL_COMMIT_SHA \
   --output /kaggle/working/FuzeAI/reports/adapter-v1.jsonl
 ```
 
-The runner fingerprints the adapter files as well as the base model revision. Pair the runs:
+The adapter run also requires the exact base revision used during training and verifies the adapter's `adapter_config.json` names the same base model. If the training revision was not recorded, do not guess; recover it from the training environment or retrain with a pinned revision. The runner fingerprints the adapter files as well as the base model revision. Pair the runs:
 
 ```bash
 python training/fuzeai/compare_model_runs.py \
