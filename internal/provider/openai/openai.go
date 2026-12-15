@@ -142,8 +142,10 @@ func (p *Provider) Stream(ctx context.Context, messages []provider.Message, opts
 	ch := make(chan provider.StreamChunk)
 	go func() {
 		defer close(ch)
+		seenDone := false
 		streamErr := provider.ReadSSE(ctx, resp, func(data string) error {
 			if data == "[DONE]" {
+				seenDone = true
 				ch <- provider.StreamChunk{Done: true}
 				return nil
 			}
@@ -162,6 +164,9 @@ func (p *Provider) Stream(ctx context.Context, messages []provider.Message, opts
 			}
 			return nil
 		})
+		if streamErr == nil && !seenDone {
+			streamErr = fmt.Errorf("openai: stream ended before [DONE]")
+		}
 		if streamErr != nil {
 			select {
 			case ch <- provider.StreamChunk{Error: streamErr}:
