@@ -57,6 +57,17 @@ func (r *Registry) Capabilities(name string) (Capabilities, error) {
 	return CapabilitiesOf(p), nil
 }
 
+func (r *Registry) ModelCapabilities(ctx context.Context, name, model string) (Capabilities, error) {
+	p, err := r.Get(name)
+	if err != nil {
+		return Capabilities{}, err
+	}
+	if profiled, ok := p.(ModelCapabilityProvider); ok {
+		return profiled.ModelCapabilities(ctx, model)
+	}
+	return CapabilitiesOf(p), nil
+}
+
 func (r *Registry) ListModels(ctx context.Context, name string) ([]string, error) {
 	p, err := r.Get(name)
 	if err != nil {
@@ -152,7 +163,7 @@ func (r *Registry) Send(ctx context.Context, name string, messages []Message, op
 		if request.Model == "" {
 			return nil, fmt.Errorf("no usable model is available for provider %s", name)
 		}
-		if capabilities, capabilityErr := r.Capabilities(name); capabilityErr != nil { return nil, capabilityErr } else if !SupportsRequest(capabilities, request) { return nil, fmt.Errorf("provider %s does not support the requested capabilities", name) }
+		if capabilities, capabilityErr := r.ModelCapabilities(ctx, name, request.Model); capabilityErr != nil { return nil, capabilityErr } else if !SupportsRequest(capabilities, request) { return nil, fmt.Errorf("provider %s model %s does not support the requested capabilities", name, request.Model) }
 		if err := validateRequestBudget(name, requestMessages, request); err != nil {
 			return nil, err
 		}
@@ -294,7 +305,7 @@ func (r *Registry) Stream(ctx context.Context, name string, messages []Message, 
 		if streamOptions.Model == "" {
 			return nil, fmt.Errorf("no usable model is available for provider %s", name)
 		}
-		if capabilities, capabilityErr := r.Capabilities(name); capabilityErr != nil { return nil, capabilityErr } else if !capabilities.Streaming { return nil, fmt.Errorf("provider %s does not support streaming", name) } else if !SupportsRequest(capabilities, streamOptions) { return nil, fmt.Errorf("provider %s does not support the requested capabilities", name) }
+		if capabilities, capabilityErr := r.ModelCapabilities(ctx, name, streamOptions.Model); capabilityErr != nil { return nil, capabilityErr } else if !capabilities.Streaming { return nil, fmt.Errorf("provider %s model %s does not support streaming", name, streamOptions.Model) } else if !SupportsRequest(capabilities, streamOptions) { return nil, fmt.Errorf("provider %s model %s does not support the requested capabilities", name, streamOptions.Model) }
 		if err := validateRequestBudget(name, streamMessages, streamOptions); err != nil {
 			return nil, err
 		}
