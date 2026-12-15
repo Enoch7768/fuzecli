@@ -25,7 +25,34 @@ If the repository is not cloned in Kaggle, upload the script or run it from a re
 
 Exit code 1 means schema/JSON issues, exact cross-split overlaps, missing requested project IDs, or project IDs shared across splits were found. Structured assistant JSON targets are checked for the supported chat/edit types, required response text and file contents, allowed edit actions, and safe relative paths. Conversation ordering checks reject assistant messages before the first user and system messages after the first message. Plain-text assistant targets remain valid. Supply `--project-field` using the actual dotted metadata key in your dataset; the example above is illustrative and must be changed if your schema differs. Review flags are heuristics, not automatic proof of a defect. The source datasets are never modified. The approximate token estimate is not a tokenizer measurement. This pass does not detect semantic near-duplicates or benchmark-answer leakage, and it does not prove answer correctness.
 
-## 2. Pin and run the base-model generation baseline
+## 2. Create project-separated train/validation/test splits
+
+After the source audit, create the holdout splits by keeping every record from one project in the same split. Use the real project metadata field from the dataset:
+
+```bash
+python training/fuzeai/split_dataset.py \
+  /path/to/train.jsonl \
+  --project-field metadata.project_id \
+  --out-dir /kaggle/working/FuzeAI/splits \
+  --seed 42
+```
+
+Replace `metadata.project_id` with the actual dotted metadata key. The tool refuses missing project IDs, duplicate conversations, invalid records, fewer than three distinct projects, and existing outputs unless `--overwrite` is supplied. It never modifies the source dataset. Review `split_manifest.json` for project membership, actual record ratios, and SHA-256 hashes; uneven project sizes can make actual ratios differ from the requested 80/10/10.
+
+Then audit the train split against the two holdouts:
+
+```bash
+python training/fuzeai/audit_dataset.py \
+  /kaggle/working/FuzeAI/splits/train.jsonl \
+  --compare-split /kaggle/working/FuzeAI/splits/validation.jsonl \
+  --compare-split /kaggle/working/FuzeAI/splits/test.jsonl \
+  --project-field metadata.project_id \
+  --out-dir /kaggle/working/FuzeAI/reports/split-audit
+```
+
+The split audit must report zero exact conversation overlaps and zero project overlaps before training. Keep the test split untouched during training and model selection.
+
+## 3. Pin and run the base-model generation baseline
 
 Use the exact immutable Hugging Face model commit SHA recorded for your experiment. Do not use `main`, `master`, or `latest`.
 
