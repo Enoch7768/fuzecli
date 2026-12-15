@@ -34,7 +34,7 @@ func ChatResponseSchema() map[string]any {
 		"additionalProperties": true,
 		"properties": map[string]any{
 			"protocol_version": map[string]any{"type": "string"},
-			"type":        map[string]any{"type": "string", "enum": []string{"chat", "edit", "command", "analysis", "error", "progress"}},
+			"type":        map[string]any{"type": "string", "enum": []string{"chat", "edit"}},
 			"response":    map[string]any{"type": "string", "description": "Natural-language response for compatibility with the FuzeCLI chat envelope."},
 			"message":     map[string]any{"type": "string", "description": "Natural-language response shown before or alongside file changes."},
 			"files": map[string]any{
@@ -134,8 +134,10 @@ func normalizeChatResponseEnvelope(clean []byte) []byte {
 		switch strings.ToLower(strings.TrimSpace(mode)) {
 		case "edit", "edits", "change", "changes", "patch", "patches", "code":
 			object["type"] = "edit"
-		default:
+		case "chat", "text", "answer", "message", "response":
 			object["type"] = "chat"
+		default:
+			object["type"] = strings.ToLower(strings.TrimSpace(mode))
 		}
 	}
 	if files, ok := object["files"].([]any); ok {
@@ -208,7 +210,7 @@ func parseChatResponseDocument(clean []byte) (ChatResponse, error) {
 		}
 	}
 	if response.Type != "chat" && response.Type != "edit" {
-		response.Type = "chat"
+		return ChatResponse{}, fmt.Errorf("unsupported chat response type %q", response.Type)
 	}
 		if response.Type == "chat" && message == "" && strings.TrimSpace(response.Explanation) == "" {
 		return ChatResponse{}, errors.New("chat JSON contains neither a message nor an explanation")
