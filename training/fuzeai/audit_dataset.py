@@ -75,6 +75,14 @@ def inspect_record(record: Any, line_number: int) -> tuple[list[str], list[str],
             flags.append("possible_placeholder_or_truncation")
 
     roles = [item["role"] for item in normalized]
+    seen_user = False
+    for index, role in enumerate(roles):
+        if role == "system" and index != 0:
+            errors.append("system_message_not_first")
+        if role == "user":
+            seen_user = True
+        if role == "assistant" and not seen_user:
+            errors.append("assistant_before_user")
     if not any(role == "user" for role in roles):
         errors.append("no_user_message")
     if not roles or roles[-1] != "assistant":
@@ -161,6 +169,40 @@ def validate_structured_assistant_target(content: str) -> list[str]:
     return errors
 
 
+def nested_project_value(record: Any, field: str) -> str | None:
+    value = record
+    for part in field.split("."):
+        if not part or not isinstance(value, dict):
+            return None
+        value = value.get(part)
+    if value is None or isinstance(value, (dict, list)):
+        return None
+    normalized = str(value).strip()
+    return normalized or None
+
+
+def split_project_values(path: Path, field: str) -> dict[str, int]:
+    projects: dict[str, int] = {}
+    with path.open("r", encoding="utf-8-sig", errors="replace") as stream:
+        for line_number, raw_line in enumerate(stream, 1):
+            if not raw_line.strip():
+                continue
+            try:
+                record = json.loads(raw_line)
+            except json.JSONDecodeError:
+                continue
+            errors, _, _, _ = inspect_record(record, line_number)
+            if not errors:
+                assistant_messages = [message for message in record.get("messages", []) if isinstance(message, dict) and message.get("role") == "assistant" and isinstance(message.get("content"), str)]
+                if assistant_messages:
+                    errors.extend(validate_structured_assistant_target(assistant_messages[-1]["content"]))
+            if not errors:
+                project = nested_project_value(record, field)
+                if project:
+                    projects.setdefault(project, line_number)
+    return projects
+
+
 def split_fingerprints(path: Path) -> dict[str, int]:
     fingerprints: dict[str, int] = {}
     with path.open("r", encoding="utf-8-sig", errors="replace") as stream:
@@ -186,6 +228,7 @@ def main() -> int:
     parser.add_argument("input", type=Path, help="Source JSONL; never modified")
     parser.add_argument("--out-dir", type=Path, default=Path("fuzeai-audit-report"))
     parser.add_argument("--compare-split", action="append", type=Path, default=[], help="Other split JSONL file; may be supplied more than once to detect exact cross-split leakage")
+    parser.add_argument("--project-field", help="Dotted metadata field identifying a project, e.g. metadata.project_id; enables project-level split leakage checks")
     args = parser.parse_args()
 
     source = args.input.expanduser().resolve()
@@ -202,6 +245,8 @@ def main() -> int:
     token_estimates: list[int] = []
     valid_records = 0
     cross_split_overlaps: list[dict[str, Any]] = []
+    cross_project_overlaps: list[dict[str, Any]] = []
+    source_projects: dict[str, int] = {}
     comparison_paths = [path.expanduser().resolve() for path in args.compare_split]
     for comparison_path in comparison_paths:
         if not comparison_path.is_file():
@@ -226,6 +271,12 @@ def main() -> int:
                 assistant_messages = [message for message in record.get("messages", []) if isinstance(message, dict) and message.get("role") == "assistant" and isinstance(message.get("content"), str)]
                 if assistant_messages:
                     errors.extend(validate_structured_assistant_target(assistant_messages[-1]["content"]))
+            if not errors and args.project_field:
+                project = nested_project_value(record, args.project_field)
+                if project is None:
+                    counts["missing_project_field"] += 1
+                else:
+                    source_projects.setdefault(project, line_number)
             if errors:
                 counts["schema_invalid"] += 1
                 rejected.append({"line": line_number, "reasons": errors, "raw_sha256": hashlib.sha256(raw_line.encode()).hexdigest()})
@@ -253,10 +304,22 @@ def main() -> int:
                     "comparison_line": comparison[fingerprint],
                     "fingerprint_sha256": fingerprint,
                 })
+        if args.project_field:
+            comparison_projects = split_project_values(comparison_path, args.project_field)
+            for project, source_line in source_projects.items():
+                if project in comparison_projects:
+                    cross_project_overlaps.append({
+                        "project": project,
+                        "source_line": source_line,
+                        "comparison_path": str(comparison_path),
+                        "comparison_line": comparison_projects[project],
+                    })
 
     report = {
         "report_version": 2,
         "cross_split_overlap_count": len(cross_split_overlaps),
+        "project_field": args.project_field,
+        "cross_project_overlap_count": len(cross_project_overlaps),
         "compared_split_paths": [str(path) for path in comparison_paths],
         "source_path": str(source),
         "source_sha256": digest(source),
@@ -276,16 +339,18 @@ def main() -> int:
             "Secret, traversal, and truncation findings are heuristics requiring human review.",
             "This schema audit cannot establish factual correctness, compilability, task success, or benchmark leakage.",
             "Exact conversation overlap is checked only for split files explicitly supplied with --compare-split.",
-            "Project-level leakage and semantic near-duplicates require known project metadata and additional review.",
+            "Project-level leakage is checked only when --project-field identifies the correct project metadata field.",
+            "Semantic near-duplicates and benchmark-answer leakage require additional review.",
         ],
     }
     (out_dir / "dataset_report.json").write_text(json.dumps(report, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
     (out_dir / "rejected_rows.jsonl").write_text("".join(json.dumps(row, ensure_ascii=False) + "\n" for row in rejected), encoding="utf-8")
     (out_dir / "review_flags.jsonl").write_text("".join(json.dumps(row, ensure_ascii=False) + "\n" for row in flagged), encoding="utf-8")
     (out_dir / "cross_split_duplicates.jsonl").write_text("".join(json.dumps(row, ensure_ascii=False) + "\n" for row in cross_split_overlaps), encoding="utf-8")
+    (out_dir / "cross_project_duplicates.jsonl").write_text("".join(json.dumps(row, ensure_ascii=False) + "\n" for row in cross_project_overlaps), encoding="utf-8")
     print(json.dumps(report, indent=2, ensure_ascii=False))
     print(f"\nWrote reports to: {out_dir}")
-    return 1 if counts["invalid_json"] or counts["schema_invalid"] or cross_split_overlaps else 0
+    return 1 if counts["invalid_json"] or counts["schema_invalid"] or counts["missing_project_field"] or cross_split_overlaps or cross_project_overlaps else 0
 
 
 if __name__ == "__main__":
