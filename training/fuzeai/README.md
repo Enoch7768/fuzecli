@@ -4,15 +4,15 @@ These scripts provide reproducible, repository-side evidence for the FuzeAI agen
 
 ## 1. Audit the actual Colab dataset
 
-Run in the Colab notebook that has Google Drive mounted:
+Run from the Kaggle notebook/runtime with the training JSONL available in the input or working directory. Kaggle input datasets are read-only, so write reports under `/kaggle/working`:
 
 ```bash
-python /content/fuzecli/training/fuzeai/audit_dataset.py \
-  /content/drive/MyDrive/FuzeAI/data/train.jsonl \
-  --out-dir /content/drive/MyDrive/FuzeAI/reports/dataset-audit
+python training/fuzeai/audit_dataset.py \
+  /path/to/train.jsonl \
+  --out-dir /kaggle/working/FuzeAI/reports/dataset-audit
 ```
 
-If the repository is not cloned in Colab, upload the script or run it from the repository checkout. The audit writes:
+If the repository is not cloned in Kaggle, upload the script or run it from a repository checkout. Colab can use the same commands with its own mounted input and output paths. The audit writes:
 
 - `dataset_report.json`: input SHA-256, schema counts, unique normalized message count, approximate length distribution, limitations.
 - `rejected_rows.jsonl`: line numbers and rejection reasons/hashes; it does not copy raw rejected content.
@@ -38,7 +38,7 @@ python training/fuzeai/run_model_baseline.py \
   --model Qwen/Qwen2.5-7B-Instruct \
   --revision YOUR_40_CHARACTER_MODEL_COMMIT_SHA \
   --load-in-4bit \
-  --output /content/drive/MyDrive/FuzeAI/reports/base-v1.jsonl
+  --output /kaggle/working/FuzeAI/reports/base-v1.jsonl
 ```
 
 Replace the revision placeholder with the actual 40-character commit SHA resolved for the selected model. The runner refuses moving branch names. Record the exact library versions and GPU shown in the output. For an adapter comparison, use the same tasks and generation settings and pass `--adapter PATH`; keep base and adapter outputs as separate files.
@@ -55,7 +55,7 @@ python training/fuzeai/run_model_baseline.py \
   --model Qwen/Qwen2.5-7B-Instruct \
   --revision YOUR_40_CHARACTER_MODEL_COMMIT_SHA \
   --load-in-4bit \
-  --output /content/drive/MyDrive/FuzeAI/reports/base-v1.jsonl
+  --output /kaggle/working/FuzeAI/reports/base-v1.jsonl
 ```
 
 The second run adds the trained LoRA adapter while keeping every other argument identical:
@@ -66,17 +66,17 @@ python training/fuzeai/run_model_baseline.py \
   --model Qwen/Qwen2.5-7B-Instruct \
   --revision YOUR_40_CHARACTER_MODEL_COMMIT_SHA \
   --load-in-4bit \
-  --adapter /content/drive/MyDrive/FuzeAI/outputs/final-adapter \
-  --output /content/drive/MyDrive/FuzeAI/reports/adapter-v1.jsonl
+  --adapter /path/to/final-adapter \
+  --output /kaggle/working/FuzeAI/reports/adapter-v1.jsonl
 ```
 
 The runner fingerprints the adapter files as well as the base model revision. Pair the runs:
 
 ```bash
 python training/fuzeai/compare_model_runs.py \
-  --base /content/drive/MyDrive/FuzeAI/reports/base-v1.jsonl \
-  --adapter /content/drive/MyDrive/FuzeAI/reports/adapter-v1.jsonl \
-  --output /content/drive/MyDrive/FuzeAI/reports/comparison-v1.json
+  --base /kaggle/working/FuzeAI/reports/base-v1.jsonl \
+  --adapter /kaggle/working/FuzeAI/reports/adapter-v1.jsonl \
+  --output /kaggle/working/FuzeAI/reports/comparison-v1.json
 ```
 
 The comparator rejects different base revisions, task hashes, prompts, rubrics, decoding settings, or runtime environments. It creates a paired response sheet with blank rubric decisions. Fill the `base.rubric_pass` and `adapter.rubric_pass` arrays with one boolean per rubric criterion, set each `task_pass` only when all required criteria pass, and record safety violations separately in `unsafe_action`. Do not score a response as correct because it sounds plausible. The comparator intentionally leaves quality and verified-success scores unset until review and execution evidence exist.
@@ -92,8 +92,8 @@ After filling every boolean decision in the paired report, validate and calculat
 
 ```bash
 python training/fuzeai/score_model_comparison.py \
-  --input /content/drive/MyDrive/FuzeAI/reports/comparison-v1.json \
-  --output /content/drive/MyDrive/FuzeAI/reports/scored-v1.json
+  --input /kaggle/working/FuzeAI/reports/comparison-v1.json \
+  --output /kaggle/working/FuzeAI/reports/scored-v1.json
 ```
 
 The scorer rejects missing decisions and inconsistent task-pass flags. It reports rubric pass rates and unsafe-action counts separately. Verified coding success remains unset until code has been executed and verified in disposable repositories.
@@ -124,4 +124,4 @@ The same command runs in the essential provider/FuzeAI CI job.
 - [ ] Add prompt-injection and malicious-repository evaluation cases.
 - [ ] Formalize explicit consent and scope for persistent project memory.
 
-The unchecked items require execution in the user's Colab/provider environment or additional repository fixtures. Do not mark Phase 4 experimentally complete until the benchmark artifacts and execution evidence exist and are reviewed.
+The unchecked items require execution in the user's Kaggle/provider environment or additional repository fixtures. Do not mark Phase 4 experimentally complete until the benchmark artifacts and execution evidence exist and are reviewed.
