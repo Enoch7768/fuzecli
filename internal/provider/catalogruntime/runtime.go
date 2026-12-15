@@ -100,6 +100,16 @@ func (p *Provider) NormalizeError(err error) error {
 	return provider.ClassifyError(err)
 }
 
+func (p *Provider) ModelCapabilities(ctx context.Context, model string) (provider.Capabilities, error) {
+	if err := ctx.Err(); err != nil {
+		return provider.Capabilities{}, err
+	}
+	if strings.TrimSpace(model) == "" {
+		return provider.Capabilities{}, fmt.Errorf("%s: model name is required for capability lookup", p.name)
+	}
+	return p.Capabilities(), nil
+}
+
 func (p *Provider) Capabilities() provider.Capabilities {
 	return provider.Capabilities{
 		Streaming: true, StructuredJSON: true, ListModels: true,
