@@ -47,6 +47,7 @@ type response struct {
 		Message struct {
 			Content string `json:"content"`
 		} `json:"message"`
+		FinishReason string `json:"finish_reason"`
 	} `json:"choices"`
 	Usage struct {
 		Prompt     int `json:"prompt_tokens"`
@@ -115,7 +116,7 @@ func (p *Provider) Send(ctx context.Context, messages []provider.Message, opts p
 	if len(out.Choices) == 0 {
 		return nil, fmt.Errorf("openai: response contained no choices")
 	}
-	return &provider.Response{Content: out.Choices[0].Message.Content, Model: out.Model, ProviderName: p.Name(), Usage: provider.Usage{PromptTokens: out.Usage.Prompt, CompletionTokens: out.Usage.Completion, TotalTokens: out.Usage.Total}}, nil
+	return &provider.Response{Content: out.Choices[0].Message.Content, Model: out.Model, ProviderName: p.Name(), FinishReason: out.Choices[0].FinishReason, Usage: provider.Usage{PromptTokens: out.Usage.Prompt, CompletionTokens: out.Usage.Completion, TotalTokens: out.Usage.Total}}, nil
 }
 
 func (p *Provider) Stream(ctx context.Context, messages []provider.Message, opts provider.RequestOptions) (<-chan provider.StreamChunk, error) {
@@ -154,13 +155,16 @@ func (p *Provider) Stream(ctx context.Context, messages []provider.Message, opts
 					Delta struct {
 						Content string `json:"content"`
 					} `json:"delta"`
+					FinishReason string `json:"finish_reason"`
 				} `json:"choices"`
 			}
 			if err := json.Unmarshal([]byte(data), &v); err != nil {
 				return fmt.Errorf("parse openai stream: %w", err)
 			}
-			if len(v.Choices) > 0 && v.Choices[0].Delta.Content != "" {
-				ch <- provider.StreamChunk{Delta: v.Choices[0].Delta.Content}
+			if len(v.Choices) > 0 {
+				if v.Choices[0].Delta.Content != "" || v.Choices[0].FinishReason != "" {
+					ch <- provider.StreamChunk{Delta: v.Choices[0].Delta.Content, FinishReason: v.Choices[0].FinishReason}
+				}
 			}
 			return nil
 		})
