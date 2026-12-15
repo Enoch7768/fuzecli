@@ -99,7 +99,7 @@ func New(c config.Config) []provider.Provider {
 		databricks.New(p("databricks").APIKey, p("databricks").BaseURL),
 		ollama.New(p("ollama").APIKey, p("ollama").BaseURL),
 		vllm.New(p("vllm").APIKey, p("vllm").BaseURL),
-		textgenerationinference.New(p("textgenerationinference").APIKey, p("textgenerationinference").BaseURL),
+		textgenerationinference.New(p("text-generation-inference").APIKey, p("text-generation-inference").BaseURL),
 		lmstudio.New(p("lmstudio").APIKey, p("lmstudio").BaseURL),
 		jan.New(p("jan").APIKey, p("jan").BaseURL),
 		litellm.New(p("litellm").APIKey, p("litellm").BaseURL),
