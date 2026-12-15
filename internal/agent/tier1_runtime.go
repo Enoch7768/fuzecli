@@ -507,6 +507,7 @@ func restrictedHTTPTransport(allowLoopback bool) *http.Transport {
 func restrictedHTTPTransportWithLookup(allowLoopback bool, lookup func(context.Context, string) ([]net.IP, error)) *http.Transport {
 	return &http.Transport{
 		Proxy: nil,
+		DisableKeepAlives: true,
 		DialContext: func(ctx context.Context, network, address string) (net.Conn, error) {
 			host, port, err := net.SplitHostPort(address)
 			if err != nil { return nil, err }
