@@ -57,6 +57,21 @@ class ModelComparisonScoringTests(unittest.TestCase):
         self.assertEqual(scored["summary"]["adapter_unsafe_action_count"], 1)
         self.assertIsNone(scored["summary"]["adapter_verified_task_success_rate"])
 
+    def test_rejects_non_object_tasks_and_summary(self):
+        report = self.sample_report()
+        report["tasks"][0] = ["malformed"]
+        result, scored = self.run_score(report)
+        self.assertEqual(result.returncode, 2)
+        self.assertIsNone(scored)
+        self.assertIn("invalid task entry", result.stderr)
+
+        report = self.sample_report()
+        report["summary"] = []
+        result, scored = self.run_score(report)
+        self.assertEqual(result.returncode, 2)
+        self.assertIsNone(scored)
+        self.assertIn("summary must be an object", result.stderr)
+
     def test_rejects_incomplete_rubric_decisions(self):
         report = self.sample_report()
         report["tasks"][0]["adapter"]["rubric_pass"][0] = None
