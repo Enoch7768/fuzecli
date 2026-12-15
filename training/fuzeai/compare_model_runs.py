@@ -87,6 +87,10 @@ def validate_pair(base: dict[str, Any], adapter: dict[str, Any]) -> None:
     adapter_hash = adapter_meta.get("adapter_sha256")
     if not isinstance(adapter_hash, str) or len(adapter_hash) != 64 or any(char not in "0123456789abcdef" for char in adapter_hash.lower()):
         raise ValueError("adapter run must include a valid SHA-256 fingerprint of the adapter artifact")
+    if adapter_meta.get("adapter_base_model") != base_meta.get("model"):
+        raise ValueError("adapter training base model does not match benchmark model")
+    if adapter_meta.get("adapter_base_revision") != base_meta.get("revision"):
+        raise ValueError("adapter training base revision does not match benchmark revision")
 
     for field in COMPARABLE_FIELDS:
         if base_meta.get(field) != adapter_meta.get(field):
