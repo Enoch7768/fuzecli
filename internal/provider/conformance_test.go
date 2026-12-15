@@ -124,6 +124,11 @@ func TestProviderErrorClassification(t *testing.T) {
 			err:  &ProviderError{Kind: ErrorModelNotFound, Provider: "test", Message: "missing"},
 			want: ErrModelNotFound,
 		},
+		{
+			name: "quota exceeded",
+			err:  &ProviderError{Kind: ErrorQuotaExceeded, Provider: "test", Message: "quota exceeded"},
+			want: ErrQuotaExceeded,
+		},
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
@@ -173,5 +178,71 @@ func TestProviderConformanceCancellation(t *testing.T) {
 	}
 	if _, err := p.ListModels(ctx); !errors.Is(err, context.Canceled) {
 		t.Fatalf("ListModels cancellation error = %v", err)
+	}
+}
+
+type extendedConformanceProvider struct {
+	conformanceProvider
+}
+
+func (p extendedConformanceProvider) Health(ctx context.Context) (HealthStatus, error) {
+	if err := ctx.Err(); err != nil {
+		return HealthStatus{}, err
+	}
+	return HealthStatus{Provider: p.name, Healthy: true, ModelCount: 1, Message: "test health"}, nil
+}
+
+func (p extendedConformanceProvider) Estimate(messages []Message, opts RequestOptions) (RequestEstimate, error) {
+	return RequestEstimate{InputTokens: 12, MaxOutputTokens: opts.MaxTokens, TotalTokens: 12 + opts.MaxTokens, Estimated: false, Method: "provider"}, nil
+}
+
+func (p extendedConformanceProvider) NormalizeError(err error) error {
+	return &ProviderError{Kind: ErrorQuotaExceeded, Provider: p.name, Message: "normalized provider error", Err: err}
+}
+
+func TestRegistryOptionalProviderCapabilities(t *testing.T) {
+	p := extendedConformanceProvider{conformanceProvider{name: "extended"}}
+	registry := NewRegistry(nil, nil, p)
+
+	health, err := registry.Health(context.Background(), p.Name())
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !health.Healthy || health.Provider != p.Name() || health.ModelCount != 1 {
+		t.Fatalf("unexpected health result: %#v", health)
+	}
+
+	estimate, err := registry.Estimate(p.Name(), []Message{{Role: "user", Content: "hello"}}, RequestOptions{MaxTokens: 64})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if estimate.InputTokens != 12 || estimate.MaxOutputTokens != 64 || estimate.TotalTokens != 76 || estimate.Method != "provider" {
+		t.Fatalf("unexpected provider estimate: %#v", estimate)
+	}
+
+	normalized := registry.NormalizeError(p.Name(), errors.New("raw provider failure"))
+	if !errors.Is(normalized, ErrQuotaExceeded) {
+		t.Fatalf("provider error was not normalized: %v", normalized)
+	}
+}
+
+func TestRegistryFallbackHealthAndEstimate(t *testing.T) {
+	p := conformanceProvider{name: "basic"}
+	registry := NewRegistry(nil, nil, p)
+
+	health, err := registry.Health(context.Background(), p.Name())
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !health.Healthy || health.ModelCount != 1 {
+		t.Fatalf("unexpected fallback health result: %#v", health)
+	}
+
+	estimate, err := registry.Estimate(p.Name(), []Message{{Role: "user", Content: "hello world"}}, RequestOptions{MaxTokens: 20})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !estimate.Estimated || estimate.InputTokens <= 0 || estimate.TotalTokens != estimate.InputTokens+20 {
+		t.Fatalf("unexpected fallback estimate: %#v", estimate)
 	}
 }
