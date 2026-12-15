@@ -31,6 +31,19 @@ func New(name, apiKey, baseURL, env string, maxInput, maxOutput, jsonOutput int)
 	if apiKey == "" {
 		apiKey = os.Getenv(env)
 	}
+	if strings.TrimSpace(baseURL) == "" {
+		baseURL = provider.DefaultBaseURL(name)
+	}
+	policy := provider.ProviderPolicy(name)
+	if policy.MaxInputChars > 0 {
+		maxInput = policy.MaxInputChars
+	}
+	if policy.MaxOutputTokens > 0 {
+		maxOutput = policy.MaxOutputTokens
+	}
+	if policy.JSONOutputTokens > 0 {
+		jsonOutput = policy.JSONOutputTokens
+	}
 	return &Provider{
 		name: name,
 		apiKey: apiKey,
