@@ -47,7 +47,7 @@ Do not train it to authorize shell execution, bypass verification, choose arbitr
 ## Required next actions
 
 1. [x] Add regression tests for whitespace-only paths, traversal paths, supported response types, and schema requirements. Verified by the essential CI run for commit `6d078b5b00b4af38dfb3cc3c45ec272bc5eb9988` (run [49576800456](https://github.com/Enoch7768/fuzecli/actions/runs/49576800456)).
-2. [ ] Extend the dataset validator beyond JSONL shape, supported roles, exact duplicates, and heuristic review flags. It still needs assistant-target JSON validation, edit action/path checks, and cross-split/project leakage checks.
+2. [x] Extend the dataset validator to inspect structured assistant chat/edit targets, required response text/files, edit actions, safe relative paths, exact duplicates, and exact overlap against each explicitly supplied validation/test split. Remaining: stricter conversation turn-order checks, metadata-aware project separation, semantic near-duplicate detection, and benchmark-answer leakage review.
 3. [ ] Create a clean, project-separated holdout set before training.
 4. [ ] Run the same deterministic evaluation tasks against the base model and each adapter checkpoint.
 5. [ ] Begin QLoRA only after the full dataset validator and baseline evaluation are reproducible.
