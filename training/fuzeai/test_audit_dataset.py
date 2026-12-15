@@ -191,6 +191,25 @@ class DatasetAuditTests(unittest.TestCase):
         self.assertEqual(report["counts"]["missing_project_field"], 1)
         self.assertIn("missing_project_field", result.stdout)
 
+    def test_requires_project_metadata_in_compared_splits(self):
+        train = {
+            "messages": [
+                {"role": "user", "content": "Train question."},
+                {"role": "assistant", "content": "Train answer."},
+            ],
+            "metadata": {"project_id": "project-a"},
+        }
+        validation = {
+            "messages": [
+                {"role": "user", "content": "Validation question."},
+                {"role": "assistant", "content": "Validation answer."},
+            ],
+            "metadata": {},
+        }
+        result, report, _, _ = self.run_audit([train], compare_splits=[[validation]], project_field="metadata.project_id")
+        self.assertEqual(result.returncode, 1, result.stderr)
+        self.assertEqual(report["counts"]["comparison_missing_project_field"], 1)
+
     def test_rejects_structured_edit_without_content(self):
         row = {
             "messages": [
