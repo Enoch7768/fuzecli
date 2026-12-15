@@ -215,7 +215,7 @@ func (rt ToolRuntime) buildRun(ctx context.Context,raw json.RawMessage,a map[str
 	if !decision.Allowed{return nil,fmt.Errorf("build command blocked by command policy: %s",decision.Reason)}
 	if boolArg(a,"dry_run",false){return map[string]any{"executed":false,"command":append([]string{exe},args...),"reason":"dry run"},nil}
 	if err:=func() error { if hasToolApproval(ctx, "build.run", raw) { return nil }; return errors.New("build.run requires explicit approval for this exact operation") }();err!=nil{return nil,err}
-	return rt.runTier2Command(ctx,exe,args,".",time.Duration(intArg(a,"timeout_seconds",180))*time.Second)
+	return rt.runTier2CommandWithEnv(ctx,exe,args,".",time.Duration(intArg(a,"timeout_seconds",180))*time.Second,append(security.SubprocessEnvironment(os.Environ()),"CI=1","NO_COLOR=1"))
 }
 
 func (rt ToolRuntime) apiInspect(a map[string]any)(any,error){
@@ -289,13 +289,17 @@ func (rt ToolRuntime) containerRun(ctx context.Context,raw json.RawMessage,a map
 }
 
 func (rt ToolRuntime) runTier2Command(ctx context.Context,exe string,args []string,cwd string,timeout time.Duration)(map[string]any,error){
+	return rt.runTier2CommandWithEnv(ctx,exe,args,cwd,timeout,append(os.Environ(),"CI=1","NO_COLOR=1"))
+}
+
+func (rt ToolRuntime) runTier2CommandWithEnv(ctx context.Context,exe string,args []string,cwd string,timeout time.Duration,environment []string)(map[string]any,error){
 	if timeout<=0{timeout=60*time.Second}
 	if _,err:=exec.LookPath(exe);err!=nil{return map[string]any{"executed":false,"available":false,"executable":exe,"error":err.Error()},err}
 	workDir:=rt.Root
 	if cwd!="."&&cwd!=""{resolved,err:=rt.resolve(cwd,false);if err!=nil{return nil,err};info,err:=os.Stat(resolved);if err!=nil{return nil,err};if !info.IsDir(){return nil,errors.New("command working directory is not a directory")};workDir=resolved}
 	cctx,cancel:=context.WithTimeout(ctx,timeout);defer cancel()
 	cmd,cmdErr:=workspaceExecCommand(cctx,exe,args);if cmdErr!=nil{return nil,cmdErr};cmd.Dir=workDir
-	cmd.Env=append(os.Environ(),"CI=1","NO_COLOR=1")
+	cmd.Env=environment
 	output,err:=cmd.CombinedOutput();truncated:=len(output)>tier2OutputLimit;if truncated{output=output[:tier2OutputLimit]}
 	result:=map[string]any{"executed":true,"success":err==nil,"command":append([]string{exe},args...),"exit_code":0,"output":redactHTTPSecrets(string(output)),"truncated":truncated,"timed_out":errors.Is(cctx.Err(),context.DeadlineExceeded)}
 	if err!=nil{var exitErr *exec.ExitError;if errors.As(err,&exitErr){result["exit_code"]=exitErr.ExitCode()}else{result["exit_code"]=-1};result["error"]=redactHTTPSecrets(err.Error());return result,nil}
