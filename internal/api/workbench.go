@@ -379,7 +379,13 @@ func newWorkbenchRuntime() *workbenchRuntime {
 		upgrader: websocket.Upgrader{
 			ReadBufferSize: 8192,
 			WriteBufferSize: 8192,
-			CheckOrigin: func(r *http.Request) bool { return isLoopbackRequest(r) || strings.TrimSpace(r.Header.Get("Origin")) == "" },
+			CheckOrigin: func(r *http.Request) bool {
+				origin := strings.TrimSpace(r.Header.Get("Origin"))
+				if origin == "" {
+					return strings.HasPrefix(strings.TrimSpace(r.Header.Get("Authorization")), "Bearer ")
+				}
+				return isAllowedBrowserOrigin(origin) && browserOriginMatchesHost(origin, r.Host)
+			},
 		},
 	}
 }
