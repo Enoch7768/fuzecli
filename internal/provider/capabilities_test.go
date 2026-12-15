@@ -36,7 +36,7 @@ func (capabilityTestProvider) Capabilities() Capabilities {
 func TestCapabilitiesOf(t *testing.T) {
 	p := capabilityTestProvider{}
 	got := CapabilitiesOf(p)
-	if !got.Streaming || !got.StructuredJSON || !got.ListModels || !got.ToolCalling || !got.Vision {
+	if !got.Streaming || !got.StructuredJSON || !got.StructuredOutput || !got.ListModels || !got.ModelListing || !got.ToolCalling || !got.Tools || !got.Vision {
 		t.Fatalf("capabilities = %#v", got)
 	}
 	if got.MaxInputChars != 20000 || got.MaxOutputTokens != 8000 || got.JSONOutputTokens != 4000 {
@@ -61,5 +61,47 @@ func TestSupportsRequest(t *testing.T) {
 	}
 	if !SupportsRequest(Capabilities{}, RequestOptions{}) {
 		t.Fatal("ordinary request should be supported")
+	}
+}
+
+func TestNativeProviderCapabilityProfiles(t *testing.T) {
+	gemini := CapabilitiesOf(conformanceProvider{name: "gemini"})
+	if !gemini.JSONSchema || !gemini.Tools || !gemini.Vision || !gemini.Audio || !gemini.Reasoning || !gemini.Embeddings || !gemini.ContextCaching || !gemini.ParallelToolCalls {
+		t.Fatalf("Gemini profile is missing advertised capabilities: %#v", gemini)
+	}
+	openai := CapabilitiesOf(conformanceProvider{name: "openai"})
+	if !openai.JSONSchema || !openai.Tools || !openai.Vision || !openai.Audio || !openai.Reasoning || !openai.Embeddings || !openai.PromptCaching || !openai.ParallelToolCalls {
+		t.Fatalf("OpenAI profile is missing advertised capabilities: %#v", openai)
+	}
+	anthropic := CapabilitiesOf(conformanceProvider{name: "anthropic"})
+	if !anthropic.JSONSchema || !anthropic.Tools || !anthropic.Vision || !anthropic.Reasoning || !anthropic.PromptCaching || !anthropic.ContextCaching || !anthropic.ParallelToolCalls || anthropic.Audio || anthropic.Embeddings {
+		t.Fatalf("Anthropic profile is inaccurate: %#v", anthropic)
+	}
+}
+
+func TestSupportsRequestCapabilityRequirements(t *testing.T) {
+	full := Capabilities{
+		Streaming: true, StructuredOutput: true, JSONSchema: true, Tools: true,
+		Vision: true, Audio: true, Reasoning: true, Embeddings: true,
+		ParallelToolCalls: true, PromptCaching: true, ContextCaching: true,
+	}
+	opts := RequestOptions{
+		JSONMode: true, JSONSchema: map[string]any{"type": "object"},
+		RequireToolCalling: true, RequireJSONSchema: true, RequireVision: true,
+		RequireAudio: true, RequireReasoning: true, RequireEmbeddings: true,
+		RequireParallelToolCalls: true, RequirePromptCaching: true, RequireContextCaching: true,
+	}
+	if !SupportsRequest(full, opts) {
+		t.Fatal("provider with every requested capability should be accepted")
+	}
+	for name, unsupported := range map[string]Capabilities{
+		"JSON schema": {StructuredOutput: true},
+		"tools": {StructuredOutput: true, JSONSchema: true, Vision: true, Audio: true, Reasoning: true, Embeddings: true, ParallelToolCalls: true, PromptCaching: true, ContextCaching: true},
+		"vision": {StructuredOutput: true, JSONSchema: true, Tools: true, Audio: true, Reasoning: true, Embeddings: true, ParallelToolCalls: true, PromptCaching: true, ContextCaching: true},
+		"audio": {StructuredOutput: true, JSONSchema: true, Tools: true, Vision: true, Reasoning: true, Embeddings: true, ParallelToolCalls: true, PromptCaching: true, ContextCaching: true},
+	} {
+		if SupportsRequest(unsupported, opts) {
+			t.Fatalf("provider missing %s was incorrectly accepted", name)
+		}
 	}
 }
