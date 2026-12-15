@@ -76,17 +76,18 @@ func (p *Provider) Stream(ctx context.Context, messages []provider.Message, opts
 	go func() {
 		defer close(ch); defer resp.Body.Close()
 		scanner := bufio.NewScanner(resp.Body); scanner.Buffer(make([]byte, 0, 64<<10), 4<<20)
+		seenDone := false
 		for scanner.Scan() {
 			line := strings.TrimSpace(scanner.Text())
 			if !strings.HasPrefix(line, "data:") { continue }
 			data := strings.TrimSpace(strings.TrimPrefix(line, "data:"))
-			if data == "[DONE]" { ch <- provider.StreamChunk{Done: true}; return }
+			if data == "[DONE]" { seenDone = true; ch <- provider.StreamChunk{Done: true}; return }
 			var event struct { Choices []struct { Delta struct { Content string `json:"content"` } `json:"delta"` } `json:"choices"` }
 			if err := json.Unmarshal([]byte(data), &event); err != nil { ch <- provider.StreamChunk{Error: fmt.Errorf("groq: parse stream event: %w", err)}; return }
 			if len(event.Choices) > 0 && event.Choices[0].Delta.Content != "" { ch <- provider.StreamChunk{Delta: event.Choices[0].Delta.Content} }
 		}
 		if err := scanner.Err(); err != nil { ch <- provider.StreamChunk{Error: fmt.Errorf("groq: stream read failed: %w", err)}; return }
-		ch <- provider.StreamChunk{Done: true}
+		if !seenDone { ch <- provider.StreamChunk{Error: fmt.Errorf("groq: stream ended before [DONE]")} }
 	}()
 	return ch, nil
 }
