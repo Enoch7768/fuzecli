@@ -23,6 +23,7 @@ type Config struct {
 	DefaultProvider string                    `yaml:"default_provider"`
 	Providers       map[string]ProviderConfig `yaml:"providers"`
 	FallbackOrder   []string                  `yaml:"fallback_order"`
+	AllowProviderFallback bool                 `yaml:"allow_provider_fallback,omitempty"`
 	Verification    VerificationConfig        `yaml:"verification"`
 	GitHub          GitHubConfig              `yaml:"github"`
 	DebugMode       bool                       `yaml:"debug_mode,omitempty"`
@@ -146,6 +147,11 @@ func Set(key, value string) error {
 			return fmt.Errorf("fallback_order cannot be empty")
 		}
 		c.FallbackOrder = order
+	case key == "allow_provider_fallback":
+		if value != "on" && value != "off" && value != "true" && value != "false" {
+			return fmt.Errorf("allow_provider_fallback must be on or off")
+		}
+		c.AllowProviderFallback = value == "on" || value == "true"
 	case len(parts) == 3 && parts[0] == "providers":
 		name, field := parts[1], parts[2]
 		p, ok := c.Providers[name]
@@ -250,6 +256,7 @@ func Timestamp() string { return time.Now().UTC().Format(time.RFC3339) }
 func renderYAML(c Config) string {
 	var b strings.Builder
 	fmt.Fprintf(&b, "default_provider: %s\n", yamlScalar(c.DefaultProvider))
+	fmt.Fprintf(&b, "allow_provider_fallback: %t\n", c.AllowProviderFallback)
 	b.WriteString("providers:\n")
 	names := []string{"openai", "gemini", "groq", "anthropic", "llamacpp"}
 	seen := map[string]bool{}
@@ -335,6 +342,10 @@ func parseYAML(text string, c *Config) error {
 				section, current = "providers", ""
 			case strings.HasPrefix(trimmed, "fallback_order:"):
 				c.FallbackOrder = parseList(strings.TrimSpace(strings.TrimPrefix(trimmed, "fallback_order:")))
+				section, current = "", ""
+			case strings.HasPrefix(trimmed, "allow_provider_fallback:"):
+				value := strings.ToLower(unquote(strings.TrimSpace(strings.TrimPrefix(trimmed, "allow_provider_fallback:"))))
+				c.AllowProviderFallback = value == "true" || value == "on" || value == "yes"
 				section, current = "", ""
 			case trimmed == "verification:":
 				section, current = "verification", ""
