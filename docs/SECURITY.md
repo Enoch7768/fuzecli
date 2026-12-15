@@ -10,7 +10,7 @@ The web application sends a new key only when the user explicitly enters one. Cl
 
 ## Local web boundary
 
-The web application binds to `127.0.0.1:8787` by default. State-changing web endpoints reject foreign browser origins. Responses include restrictive security headers including a Content Security Policy, frame protection, MIME sniffing protection, and a no-referrer policy.
+The web application binds to `127.0.0.1:8787` by default. State-changing web endpoints reject foreign browser origins and require the browser origin authority to match the request host and port exactly; this prevents a different local port or loopback hostname from borrowing the UI session. Responses include restrictive security headers including a Content Security Policy, frame protection, MIME sniffing protection, and a no-referrer policy.
 
 Intentional non-loopback API deployments require `Authorization: Bearer ...` using `FUZECLI_API_TOKEN`. The browser UI does not place that token in JavaScript.
 
