@@ -2,7 +2,7 @@ package catalogruntime
 
 import (
 	"context"
-\t"errors"
+	"errors"
 	"net/http"
 	"net/http/httptest"
 	"testing"
@@ -16,7 +16,7 @@ func TestHTTPErrorClassification(t *testing.T) {
 		kind provider.ErrorKind
 	}{
 		{http.StatusUnauthorized, provider.ErrorUnauthorized},
-\t\t{http.StatusPaymentRequired, provider.ErrorQuotaExceeded},
+		{http.StatusPaymentRequired, provider.ErrorQuotaExceeded},
 		{http.StatusForbidden, provider.ErrorUnauthorized},
 		{http.StatusNotFound, provider.ErrorModelNotFound},
 		{http.StatusTooManyRequests, provider.ErrorRateLimited},
