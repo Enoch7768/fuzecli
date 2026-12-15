@@ -1,5 +1,7 @@
 package provider
 
+import "context"
+
 type Capabilities struct {
 	Streaming        bool `json:"streaming"`
 	StructuredJSON   bool `json:"structured_json"`
@@ -31,4 +33,16 @@ func SupportsRequest(cap Capabilities, opts RequestOptions) bool {
 		return false
 	}
 	return true
+}
+
+type HealthChecker interface {
+	Health(context.Context) (HealthStatus, error)
+}
+
+type RequestEstimator interface {
+	Estimate([]Message, RequestOptions) (RequestEstimate, error)
+}
+
+type ErrorNormalizer interface {
+	NormalizeError(error) error
 }
