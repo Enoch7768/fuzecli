@@ -161,7 +161,7 @@ func run(root string, name string, args ...string) (Result, error) {
 }
 
 func verificationEnvironment(environment []string) []string {
-	blocked := []string{"API_KEY", "APIKEY", "TOKEN", "SECRET", "PASSWORD", "PASSWD", "CREDENTIAL", "PRIVATE_KEY", "PRIVATEKEY", "BEARER", "AUTHORIZATION", "ACCESS_KEY", "CLIENT_SECRET", "COOKIE", "SESSION"}
+	blocked := []string{"API_KEY", "APIKEY", "TOKEN", "SECRET", "PASSWORD", "PASSWD", "CREDENTIAL", "PRIVATE_KEY", "PRIVATEKEY", "BEARER", "AUTHORIZATION", "ACCESS_KEY", "CLIENT_SECRET", "COOKIE", "SESSION", "SSH_AUTH_SOCK", "SSH_AGENT_PID", "NPM_CONFIG_USERCONFIG", "PIP_CONFIG_FILE", "DOCKER_CONFIG", "KUBECONFIG", "GIT_ASKPASS"}
 	clean := make([]string, 0, len(environment))
 	for _, entry := range environment {
 		key, _, ok := strings.Cut(entry, "=")
