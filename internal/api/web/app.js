@@ -158,7 +158,7 @@ async function runAgentWithApproval(body,requestOptions={}){
     }
     if(calls.length){
       const details=calls.map(call=>"Tool: "+call.tool+"\nArguments:\n"+JSON.stringify(call.arguments,null,2)).join("\n\n");
-      if(!confirm("FuzeCLI requests permission to perform these exact actions:\n\n"+details+"\n\nOnly the displayed tool calls and arguments will be approved. Continue?"))break;
+      if(!confirm("FuzeCLI requests permission to perform these exact actions:\n\n"+details+"\n\nOnly the displayed tool calls and arguments will be approved. Continue?")){result.content="I did not perform the requested action because you declined the exact tool-call approval.";result.pending_approvals=[];return result;}
       const approved=body.approved_tool_calls||[];
       const keys=new Set(approved.map(call=>call.tool+"\\0"+JSON.stringify(call.arguments)));
       for(const call of calls){const key=call.tool+"\\0"+JSON.stringify(call.arguments);if(!keys.has(key)){approved.push({tool:call.tool,arguments:call.arguments});keys.add(key)}}
@@ -167,6 +167,8 @@ async function runAgentWithApproval(body,requestOptions={}){
     }
     if(!changed)break;
     result=await api("/v1/agent/run",{method:"POST",...requestOptions,body:JSON.stringify(body)});
+    body.approved_tool_calls=[];
+    body.approved_deletions=[];
   }
   return result;
 }
