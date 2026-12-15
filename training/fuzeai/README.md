@@ -32,7 +32,7 @@ After the source audit, create the holdout splits by keeping every record from o
 ```bash
 python training/fuzeai/split_dataset.py \
   /path/to/train.jsonl \
-  --project-field metadata.project_id \
+  --group-field metadata.YOUR_SCENARIO_GROUP_KEY \
   --out-dir /kaggle/working/FuzeAI/splits \
   --seed 42
 ```
@@ -46,7 +46,7 @@ python training/fuzeai/audit_dataset.py \
   /kaggle/working/FuzeAI/splits/train.jsonl \
   --compare-split /kaggle/working/FuzeAI/splits/validation.jsonl \
   --compare-split /kaggle/working/FuzeAI/splits/test.jsonl \
-  --project-field metadata.project_id \
+  --group-field metadata.YOUR_SCENARIO_GROUP_KEY \
   --out-dir /kaggle/working/FuzeAI/reports/split-audit
 ```
 
