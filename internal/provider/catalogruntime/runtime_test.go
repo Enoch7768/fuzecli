@@ -2,6 +2,7 @@ package catalogruntime
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
 	"io"
 	"net/http"
