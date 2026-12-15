@@ -99,6 +99,8 @@ func (e *ProviderError) Is(target error) bool {
 		return errors.Is(e.Err, ErrRequestTooLarge)
 	case target == ErrModelNotFound:
 		return e.Kind == ErrorModelNotFound
+	case target == ErrQuotaExceeded:
+		return e.Kind == ErrorQuotaExceeded
 	default:
 		return false
 	}
@@ -109,7 +111,8 @@ var (
 	ErrUnauthorized        = errors.New("provider unauthorized")
 	ErrProviderUnavailable = errors.New("provider unavailable")
 	ErrRequestTooLarge     = errors.New("provider request too large")
-	ErrModelNotFound       = errors.New("provider model not found")\n\tErrQuotaExceeded       = errors.New("provider quota exceeded")
+	ErrModelNotFound       = errors.New("provider model not found")
+	ErrQuotaExceeded       = errors.New("provider quota exceeded")
 )
 
 func ClassifyError(err error) error {
@@ -120,6 +123,8 @@ func ClassifyError(err error) error {
 			return fmt.Errorf("%w: %v", ErrRateLimited, err)
 		case ErrorUnauthorized:
 			return fmt.Errorf("%w: %v", ErrUnauthorized, err)
+		case ErrorQuotaExceeded:
+			return fmt.Errorf("%w: %v", ErrQuotaExceeded, err)
 		case ErrorProviderUnavailable, ErrorOverloaded:
 			return fmt.Errorf("%w: %v", ErrProviderUnavailable, err)
 		}
