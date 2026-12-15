@@ -96,6 +96,63 @@ class ModelRunComparisonTests(unittest.TestCase):
             self.assertIn("must not overwrite", result.stderr)
             self.assertEqual(tasks.read_bytes(), before)
 
+    def test_baseline_runner_requires_adapter_training_revision(self):
+        with tempfile.TemporaryDirectory() as temp:
+            root = Path(temp)
+            tasks = root / "tasks.jsonl"
+            tasks.write_text(json.dumps({"id": "task-1", "prompt": "hello"}) + "\n", encoding="utf-8")
+            adapter = root / "adapter"
+            adapter.mkdir()
+            (adapter / "adapter_config.json").write_text(
+                json.dumps({"base_model_name_or_path": "local/test-model"}),
+                encoding="utf-8",
+            )
+            result = subprocess.run(
+                [
+                    sys.executable,
+                    str(Path(__file__).with_name("run_model_baseline.py")),
+                    "--tasks", str(tasks),
+                    "--model", "local/test-model",
+                    "--revision", "a" * 40,
+                    "--adapter", str(adapter),
+                    "--output", str(root / "adapter-run.jsonl"),
+                ],
+                capture_output=True,
+                text=True,
+                check=False,
+            )
+            self.assertEqual(result.returncode, 2)
+            self.assertIn("--adapter-base-revision", result.stderr)
+
+    def test_baseline_runner_rejects_adapter_trained_from_different_revision(self):
+        with tempfile.TemporaryDirectory() as temp:
+            root = Path(temp)
+            tasks = root / "tasks.jsonl"
+            tasks.write_text(json.dumps({"id": "task-1", "prompt": "hello"}) + "\n", encoding="utf-8")
+            adapter = root / "adapter"
+            adapter.mkdir()
+            (adapter / "adapter_config.json").write_text(
+                json.dumps({"base_model_name_or_path": "local/test-model"}),
+                encoding="utf-8",
+            )
+            result = subprocess.run(
+                [
+                    sys.executable,
+                    str(Path(__file__).with_name("run_model_baseline.py")),
+                    "--tasks", str(tasks),
+                    "--model", "local/test-model",
+                    "--revision", "a" * 40,
+                    "--adapter", str(adapter),
+                    "--adapter-base-revision", "d" * 40,
+                    "--output", str(root / "adapter-run.jsonl"),
+                ],
+                capture_output=True,
+                text=True,
+                check=False,
+            )
+            self.assertEqual(result.returncode, 2)
+            self.assertIn("must match", result.stderr)
+
     def test_adapter_artifact_fingerprint_changes_with_contents(self):
         import runpy
 
