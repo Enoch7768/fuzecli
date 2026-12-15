@@ -58,7 +58,10 @@ func (r *Registry) Route(ctx context.Context, messages []Message, request Routin
 		if err != nil {
 			continue
 		}
-		capabilities := CapabilitiesOf(p)
+		capabilities, capabilityErr := r.ModelCapabilities(ctx, name, options.Model)
+		if capabilityErr != nil {
+			continue
+		}
 		if request.RequireStreaming && !capabilities.Streaming {
 			continue
 		}
