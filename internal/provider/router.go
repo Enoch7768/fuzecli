@@ -54,8 +54,12 @@ func (r *Registry) Route(ctx context.Context, messages []Message, request Routin
 		}
 		seen[name] = struct{}{}
 
-		p, err := r.Get(name)
-		if err != nil {
+		options := request.Options
+		if request.PreferredModel != "" {
+			options.Model = request.PreferredModel
+		}
+		options.Model = r.model(name, options.Model)
+		if options.Model == "" {
 			continue
 		}
 		capabilities, capabilityErr := r.ModelCapabilities(ctx, name, options.Model)
@@ -69,15 +73,6 @@ func (r *Registry) Route(ctx context.Context, messages []Message, request Routin
 			continue
 		}
 		if request.RequireVision && !capabilities.Vision {
-			continue
-		}
-
-		options := request.Options
-		if request.PreferredModel != "" {
-			options.Model = request.PreferredModel
-		}
-		options.Model = r.model(name, options.Model)
-		if options.Model == "" {
 			continue
 		}
 		if !SupportsRequest(capabilities, options) {
