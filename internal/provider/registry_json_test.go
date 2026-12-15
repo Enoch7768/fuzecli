@@ -309,3 +309,69 @@ func TestRegistryAutoStreamFallsBackAfterPrimaryTimeout(t *testing.T) {
 		t.Fatalf("stream response = %q, want fallback response", got)
 	}
 }
+
+
+type finishReasonProvider struct {
+	calls int
+}
+
+func (p *finishReasonProvider) Name() string { return "finish-reason-test" }
+func (p *finishReasonProvider) ListModels(context.Context) ([]string, error) { return []string{"test-model"}, nil }
+func (p *finishReasonProvider) Send(context.Context, []Message, RequestOptions) (*Response, error) {
+	p.calls++
+	if p.calls == 1 {
+		return &Response{Content: "The first part is a complete sentence.", Model: "test-model", ProviderName: p.Name(), FinishReason: "length"}, nil
+	}
+	return &Response{Content: " The continuation is complete.", Model: "test-model", ProviderName: p.Name(), FinishReason: "stop"}, nil
+}
+func (p *finishReasonProvider) Stream(_ context.Context, _ []Message, _ RequestOptions) (<-chan StreamChunk, error) {
+	p.calls++
+	ch := make(chan StreamChunk, 2)
+	if p.calls == 1 {
+		ch <- StreamChunk{Delta: "The first part is a complete sentence.", FinishReason: "length"}
+	} else {
+		ch <- StreamChunk{Delta: " The continuation is complete.", FinishReason: "stop"}
+	}
+	ch <- StreamChunk{Done: true}
+	close(ch)
+	return ch, nil
+}
+
+func TestRegistryContinuesSendWhenProviderReportsTokenLimit(t *testing.T) {
+	p := &finishReasonProvider{}
+	r := NewRegistry([]string{"finish-reason-test"}, map[string]string{"finish-reason-test": "test-model"}, p)
+	got, err := r.Send(context.Background(), "finish-reason-test", []Message{{Role: "user", Content: "write code"}}, RequestOptions{Model: "test-model"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if p.calls != 2 {
+		t.Fatalf("provider calls = %d, want 2", p.calls)
+	}
+	if got.Content != "The first part is a complete sentence. The continuation is complete." {
+		t.Fatalf("response was not continued: %q", got.Content)
+	}
+}
+
+func TestRegistryContinuesStreamWhenProviderReportsTokenLimit(t *testing.T) {
+	p := &finishReasonProvider{}
+	r := NewRegistry([]string{"finish-reason-test"}, map[string]string{"finish-reason-test": "test-model"}, p)
+	stream, err := r.Stream(context.Background(), "finish-reason-test", []Message{{Role: "user", Content: "write code"}}, RequestOptions{Model: "test-model"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	var content string
+	var done bool
+	for chunk := range stream {
+		if chunk.Error != nil {
+			t.Fatal(chunk.Error)
+		}
+		content += chunk.Delta
+		done = done || chunk.Done
+	}
+	if p.calls != 2 {
+		t.Fatalf("provider stream calls = %d, want 2", p.calls)
+	}
+	if !done || content != "The first part is a complete sentence. The continuation is complete." {
+		t.Fatalf("stream content=%q done=%t", content, done)
+	}
+}
