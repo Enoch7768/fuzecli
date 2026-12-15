@@ -87,6 +87,11 @@ def main() -> int:
         parser.error(f"task file does not exist: {tasks_path}")
     tasks = read_tasks(tasks_path)
     adapter_path = Path(args.adapter).expanduser().resolve() if args.adapter else None
+    output_path = args.output.expanduser().resolve()
+    if output_path == tasks_path:
+        parser.error("--output must not overwrite the task dataset")
+    if adapter_path and (output_path == adapter_path or adapter_path in output_path.parents):
+        parser.error("--output must not be inside or overwrite the adapter artifact")
     try:
         adapter_hash = artifact_sha256(adapter_path) if adapter_path else None
     except ValueError as exc:
@@ -131,7 +136,7 @@ def main() -> int:
         model = PeftModel.from_pretrained(model, str(adapter_path))
     model.eval()
 
-    args.output.parent.mkdir(parents=True, exist_ok=True)
+    output_path.parent.mkdir(parents=True, exist_ok=True)
     environment = {
         "python": platform.python_version(),
         "platform": platform.platform(),
@@ -160,7 +165,7 @@ def main() -> int:
     }
 
     elapsed_values: list[float] = []
-    with args.output.open("w", encoding="utf-8") as out:
+    with output_path.open("w", encoding="utf-8") as out:
         out.write(json.dumps(run_info, ensure_ascii=False) + "\n")
         for index, task in enumerate(tasks, 1):
             prompt = task["prompt"]
@@ -206,11 +211,11 @@ def main() -> int:
         "finished_at_utc": datetime.now(timezone.utc).isoformat(),
         "task_count": len(tasks),
         "mean_generation_seconds": round(sum(elapsed_values) / len(elapsed_values), 4),
-        "raw_output_path": str(args.output.resolve()),
-        "raw_output_sha256": sha256(args.output),
+        "raw_output_path": str(output_path),
+        "raw_output_sha256": sha256(output_path),
         "note": "No correctness score is computed. Score responses against rubrics and execute code checks in isolated fixtures.",
     }
-    with args.output.open("a", encoding="utf-8") as out:
+    with output_path.open("a", encoding="utf-8") as out:
         out.write(json.dumps(summary, ensure_ascii=False) + "\n")
     print(json.dumps(summary, indent=2, ensure_ascii=False))
     return 0
