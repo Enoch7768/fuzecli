@@ -47,13 +47,13 @@ The workspace is the source of truth. Model output is untrusted input and must p
 
 The required provider contract is deliberately small: `Name`, `Send`, `Stream`, and `ListModels`. Optional interfaces add capabilities without forcing every provider to implement features it does not support:
 
-- `CapabilityProvider` describes streaming, structured JSON, tool calling, vision, and provider limits.
-- `ModelCapabilityProvider` can return a different capability profile for each model. The registry checks the selected model before sending or streaming.
+- `CapabilityProvider` describes streaming, structured output, JSON Schema, tools, vision, audio, reasoning, embeddings, model listing, prompt/context caching, parallel tool calls, and provider limits.
+- `ModelCapabilityProvider` can return a different capability profile for each model. The registry checks the selected model before sending, streaming, or routing.
 - `HealthChecker` supplies a provider-specific health probe; otherwise the registry checks health through model discovery.
 - `RequestEstimator` supplies provider-aware input and output estimates; otherwise the registry uses a marked character-based estimate.
 - `ErrorNormalizer` converts provider-specific failures into shared error categories.
 
-The registry exposes `Health`, `Estimate`, and `NormalizeError` so callers do not need to know which optional interfaces a provider implements. `StreamEvents` adapts native stream chunks into a consistent lifecycle: message start, content delta, usage, completion, or error. The lower-level `Stream` API remains available for callers that need raw chunks.
+The registry exposes `Health`, `Estimate`, and `NormalizeError` so callers do not need to know which optional interfaces a provider implements. Capability aliases preserve compatibility with older provider implementations; advanced features remain disabled unless a provider profile explicitly advertises them. A structured JSON request may still use the provider compatibility fallback, while callers can explicitly require strict JSON Schema support. `StreamEvents` adapts native stream chunks into a consistent lifecycle: message start, content delta, usage, completion, or error. The lower-level `Stream` API remains available for callers that need raw chunks.
 
 Native adapters handle providers with distinct protocols, including OpenAI, Gemini, Groq, Anthropic, and llama.cpp. The catalog runtime is used for OpenAI-compatible services; each catalog entry still supplies its own endpoint, environment key, authentication configuration, and request limits. All provider instances are constructed through `internal/providerfactory`, including initial application startup and provider reloads.
 
