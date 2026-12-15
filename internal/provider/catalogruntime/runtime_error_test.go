@@ -1,7 +1,7 @@
 package catalogruntime
 
 import (
-	"context"
+	"context"\n\t"errors"
 	"net/http"
 	"net/http/httptest"
 	"testing"
