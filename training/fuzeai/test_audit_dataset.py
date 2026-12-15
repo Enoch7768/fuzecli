@@ -30,6 +30,9 @@ class DatasetAuditTests(unittest.TestCase):
         report = json.loads((output / "dataset_report.json").read_text(encoding="utf-8"))
         rejected = (output / "rejected_rows.jsonl").read_text(encoding="utf-8").splitlines()
         flags = (output / "review_flags.jsonl").read_text(encoding="utf-8").splitlines()
+        cross_split_rows = (output / "cross_split_duplicates.jsonl").read_text(encoding="utf-8").splitlines()
+        for row in cross_split_rows:
+            json.loads(row)
         return result, report, rejected, flags
 
     def test_accepts_multi_turn_conversation(self):
