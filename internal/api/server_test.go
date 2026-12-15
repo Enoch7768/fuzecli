@@ -55,28 +55,32 @@ func TestOriginMiddlewareRejectsLookalikeHosts(t *testing.T) {
 		w.WriteHeader(http.StatusNoContent)
 	}))
 	cases := []struct {
-		origin string
-		want   int
+		origin      string
+		requestHost string
+		want        int
 	}{
-		{origin: "http://localhost:8787", want: http.StatusNoContent},
-		{origin: "http://127.0.0.1:8787", want: http.StatusNoContent},
-		{origin: "http://[::1]:8787", want: http.StatusNoContent},
-		{origin: "http://localhost.evil:8787", want: http.StatusForbidden},
-		{origin: "http://127.0.0.1.evil:8787", want: http.StatusForbidden},
-		{origin: "http://localhost:8787.evil", want: http.StatusForbidden},
-		{origin: "https://localhost:8787", want: http.StatusForbidden},
-		{origin: "http://user@localhost:8787", want: http.StatusForbidden},
-		{origin: "http://localhost:8787/path", want: http.StatusForbidden},
-		{origin: "http://localhost:70000", want: http.StatusForbidden},
+		{origin: "http://localhost:8787", requestHost: "localhost:8787", want: http.StatusNoContent},
+		{origin: "http://127.0.0.1:8787", requestHost: "127.0.0.1:8787", want: http.StatusNoContent},
+		{origin: "http://[::1]:8787", requestHost: "[::1]:8787", want: http.StatusNoContent},
+		{origin: "http://localhost:8787", requestHost: "127.0.0.1:8787", want: http.StatusForbidden},
+		{origin: "http://localhost:8787", requestHost: "localhost:8788", want: http.StatusForbidden},
+		{origin: "http://localhost.evil:8787", requestHost: "localhost.evil:8787", want: http.StatusForbidden},
+		{origin: "http://127.0.0.1.evil:8787", requestHost: "127.0.0.1.evil:8787", want: http.StatusForbidden},
+		{origin: "http://localhost:8787.evil", requestHost: "localhost:8787.evil", want: http.StatusForbidden},
+		{origin: "https://localhost:8787", requestHost: "localhost:8787", want: http.StatusForbidden},
+		{origin: "http://user@localhost:8787", requestHost: "localhost:8787", want: http.StatusForbidden},
+		{origin: "http://localhost:8787/path", requestHost: "localhost:8787", want: http.StatusForbidden},
+		{origin: "http://localhost:70000", requestHost: "localhost:70000", want: http.StatusForbidden},
+		{origin: "http://localhost:8787?", requestHost: "localhost:8787", want: http.StatusForbidden},
 	}
 	for _, tc := range cases {
-		t.Run(tc.origin, func(t *testing.T) {
-			request := httptest.NewRequest(http.MethodPost, "http://127.0.0.1:8787/v1/config", nil)
+		t.Run(tc.origin+"@"+tc.requestHost, func(t *testing.T) {
+			request := httptest.NewRequest(http.MethodPost, "http://"+tc.requestHost+"/v1/config", nil)
 			request.Header.Set("Origin", tc.origin)
 			response := httptest.NewRecorder()
 			handler.ServeHTTP(response, request)
 			if response.Code != tc.want {
-				t.Fatalf("origin %q status = %d, want %d", tc.origin, response.Code, tc.want)
+				t.Fatalf("origin %q with Host %q status = %d, want %d", tc.origin, tc.requestHost, response.Code, tc.want)
 			}
 		})
 	}
