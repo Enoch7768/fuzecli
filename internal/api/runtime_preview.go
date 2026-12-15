@@ -13,6 +13,8 @@ import (
 	"strings"
 	"sync"
 	"time"
+
+	"github.com/Enoch7768/fuzecli/internal/security"
 )
 
 type RuntimePreviewInfo struct {
@@ -53,7 +55,7 @@ func (m *runtimePreviewManager) Start(root, requested string) (RuntimePreviewInf
 
 	cmd := exec.Command(command, args...)
 	cmd.Dir = root
-	cmd.Env = append(os.Environ(), env...)
+	cmd.Env = append(security.SubprocessEnvironment(os.Environ()), env...)
 	output := &boundedBuffer{limit: 64 << 10}
 	cmd.Stdout = output
 	cmd.Stderr = output
