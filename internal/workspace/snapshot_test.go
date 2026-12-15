@@ -57,6 +57,23 @@ func TestCreateSnapshotRejectsSymlinkedFilesAndParents(t *testing.T) {
 	}
 }
 
+func TestSnapshotStorageRejectsSymlinkedSnapshotDirectory(t *testing.T) {
+	root, outside := t.TempDir(), t.TempDir()
+	if err := os.MkdirAll(filepath.Join(root, ".aicli"), 0700); err != nil { t.Fatal(err) }
+	if err := os.Symlink(outside, filepath.Join(root, ".aicli", "snapshots")); err != nil { t.Skipf("directory symlinks unavailable: %v", err) }
+	if err := os.WriteFile(filepath.Join(root, "main.go"), []byte("package main"), 0644); err != nil { t.Fatal(err) }
+	store := &Store{Root: root}
+	if _, err := store.CreateSnapshot([]string{"main.go"}); err == nil {
+		t.Fatal("snapshot creation followed a symlinked snapshot directory")
+	}
+	if _, err := store.LatestSnapshot(); err == nil {
+		t.Fatal("latest snapshot lookup followed a symlinked snapshot directory")
+	}
+	entries, err := os.ReadDir(outside)
+	if err != nil { t.Fatal(err) }
+	if len(entries) != 0 { t.Fatalf("snapshot storage wrote outside workspace: %#v", entries) }
+}
+
 func TestRestoreSnapshotRejectsTraversalAndSymlinkParents(t *testing.T) {
 	root, outside := t.TempDir(), t.TempDir()
 	store := &Store{Root: root}
