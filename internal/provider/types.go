@@ -19,9 +19,17 @@ type RequestOptions struct {
 	MaxTokens         int
 	JSONMode          bool
 	JSONSchema        map[string]any
-	JSONSchemaStrict  bool
-	RequestTokenLimit int
-	BillingMode       string
+	JSONSchemaStrict         bool
+	RequireToolCalling       bool
+	RequireVision            bool
+	RequireAudio             bool
+	RequireReasoning         bool
+	RequireEmbeddings        bool
+	RequireParallelToolCalls bool
+	RequirePromptCaching     bool
+	RequireContextCaching    bool
+	RequestTokenLimit        int
+	BillingMode              string
 }
 
 type Response struct {
