@@ -63,7 +63,11 @@ func (r *Registry) ModelCapabilities(ctx context.Context, name, model string) (C
 		return Capabilities{}, err
 	}
 	if profiled, ok := p.(ModelCapabilityProvider); ok {
-		return profiled.ModelCapabilities(ctx, model)
+		capabilities, profileErr := profiled.ModelCapabilities(ctx, model)
+		if profileErr != nil {
+			return Capabilities{}, profileErr
+		}
+		return NormalizeCapabilities(capabilities), nil
 	}
 	return CapabilitiesOf(p), nil
 }
