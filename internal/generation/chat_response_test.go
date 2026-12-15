@@ -76,6 +76,22 @@ func TestChatResponseSchemaAdvertisesOnlySupportedTypes(t *testing.T) {
 	if !ok || len(values) != 2 || values[0] != "chat" || values[1] != "edit" {
 		t.Fatalf("chat response schema advertises unsupported types: %#v", typeSchema["enum"])
 	}
+	required, ok := schema["required"].([]string)
+	if !ok || len(required) != 1 || required[0] != "type" {
+		t.Fatalf("chat response schema must require a response type: %#v", schema["required"])
+	}
+	filesSchema, ok := properties["files"].(map[string]any)
+	if !ok {
+		t.Fatalf("files schema has unexpected type: %#v", properties["files"])
+	}
+	items, ok := filesSchema["items"].(map[string]any)
+	if !ok {
+		t.Fatalf("file item schema has unexpected type: %#v", filesSchema["items"])
+	}
+	fileRequired, ok := items["required"].([]string)
+	if !ok || len(fileRequired) != 1 || fileRequired[0] != "path" {
+		t.Fatalf("file schema must require a path: %#v", items["required"])
+	}
 }
 
 func TestParseChatResponseIgnoresUnknownFields(t *testing.T) {
