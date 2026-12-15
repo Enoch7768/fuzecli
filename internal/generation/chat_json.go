@@ -274,8 +274,13 @@ func validateChatFile(i int, file chatFileChange) error {
 		return fmt.Errorf("file %d delete action must have empty content", i)
 	}
 	rel := strings.ReplaceAll(strings.TrimSpace(file.Path), "\\", "/")
-	if strings.HasPrefix(rel, "/") || strings.HasPrefix(rel, "../") || strings.Contains(rel, "/../") || strings.Contains(rel, ":") {
+	if strings.HasPrefix(rel, "/") || strings.Contains(rel, ":") || strings.ContainsRune(rel, 0) {
 		return fmt.Errorf("path traversal rejected for %q", file.Path)
+	}
+	for _, component := range strings.Split(rel, "/") {
+		if component == ".." {
+			return fmt.Errorf("path traversal rejected for %q", file.Path)
+		}
 	}
 	return nil
 }
