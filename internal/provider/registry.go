@@ -941,7 +941,21 @@ func (r *Registry) continueStream(ctx context.Context, name string, messages []M
 				out <- StreamChunk{Done: true, Usage: recovered.Usage}
 				return
 			}
-			if !finished || continuations >= 16 || !responseNeedsContinuation(partial) {
+			if !finished {
+				streamErr := fmt.Errorf("%s: stream closed without a completion signal; the response may be truncated", name)
+				event := TelemetryEvent{RequestID: opts.RequestID, Time: time.Now(), Provider: name, Model: opts.Model, LatencyMs: time.Since(started).Milliseconds(), Streaming: true, Success: false, Error: streamErr.Error()}
+				r.recordTelemetry(event, streamErr)
+				out <- StreamChunk{Error: streamErr}
+				return
+			}
+			if continuations >= 16 && responseNeedsContinuation(partial) {
+				streamErr := fmt.Errorf("%s: response remained incomplete after 16 continuation attempts", name)
+				event := TelemetryEvent{RequestID: opts.RequestID, Time: time.Now(), Provider: name, Model: opts.Model, LatencyMs: time.Since(started).Milliseconds(), Streaming: true, Success: false, Error: streamErr.Error()}
+				r.recordTelemetry(event, streamErr)
+				out <- StreamChunk{Error: streamErr}
+				return
+			}
+			if !responseNeedsContinuation(partial) {
 				usage = normalizeUsage(usage, messages, combined.String())
 				event := TelemetryEvent{RequestID: opts.RequestID, Time: time.Now(), Provider: name, Model: opts.Model, PromptTokens: uint64(nonNegativeInt(usage.PromptTokens)), CompletionTokens: uint64(nonNegativeInt(usage.CompletionTokens)), TotalTokens: uint64(nonNegativeInt(usage.TotalTokens)), Estimated: usage.Estimated, LatencyMs: time.Since(started).Milliseconds(), Streaming: true, Success: true}
 				r.recordTelemetry(event, nil)
@@ -995,6 +1009,9 @@ func (r *Registry) continueResponse(ctx context.Context, name string, messages [
 		if !responseNeedsContinuation(combined) {
 			return response, nil
 		}
+	}
+	if responseNeedsContinuation(combined) {
+		return nil, fmt.Errorf("%s: response remained incomplete after 16 continuation attempts", name)
 	}
 	return response, nil
 }
