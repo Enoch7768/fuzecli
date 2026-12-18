@@ -95,11 +95,11 @@ func (rt ToolRuntime) tier4SearchOne(ctx context.Context, engine string, a map[s
 	var endpoint string
 	switch engine {
 	case "google":
-		u,_:=url.Parse("https://www.google.com/search"); v:=u.Query();v.Set("q",q);v.Set("num",fmt.Sprint(min(n,10)));if lang:=stringArg(a,"language");lang!=""{v.Set("hl",lang)};if region:=stringArg(a,"region");region!=""{v.Set("gl",region)};if tr:=stringArg(a,"time_range");tr!=""&&tr!="any"{m:=map[string]string{"day":"d","week":"w","month":"m","year":"y"};v.Set("tbs","qdr:"+m[tr])};u.RawQuery=v.Encode();endpoint=u.String()
+		u,_:=url.Parse("https://www.google.com/search"); v:=u.Query();v.Set("q",q);v.Set("num",fmt.Sprint(min(n,10)));if lang:=stringArg(a,"language");lang!=""{v.Set("hl",lang)};if region:=stringArg(a,"region");region!=""{v.Set("gl",region)};if tr:=stringArg(a,"time_range");tr!=""&&tr!="any"{m:=map[string]string{"day":"d","week":"w","month":"m","year":"y"};v.Set("tbs","qdr:"+m[tr])};safe:=stringArg(a,"safe");if safe=="off"{v.Set("safe","off")}else if safe!=""{v.Set("safe","active")};if start:=intArg(a,"start",1);start>1{v.Set("start",fmt.Sprint(start-1))};u.RawQuery=v.Encode();endpoint=u.String()
 	case "bing":
-		u,_:=url.Parse("https://www.bing.com/search");v:=u.Query();v.Set("q",q);v.Set("count",fmt.Sprint(n));if region:=stringArg(a,"region");region!=""{v.Set("cc",region)};if lang:=stringArg(a,"language");lang!=""{v.Set("setlang",lang)};u.RawQuery=v.Encode();endpoint=u.String()
+		u,_:=url.Parse("https://www.bing.com/search");v:=u.Query();v.Set("q",q);v.Set("count",fmt.Sprint(n));if region:=stringArg(a,"region");region!=""{v.Set("cc",region)};if lang:=stringArg(a,"language");lang!=""{v.Set("setlang",lang)};safe:=stringArg(a,"safe");switch safe{case "off":v.Set("adlt","Off");case "high":v.Set("adlt","Strict");default:if safe!=""{v.Set("adlt","Moderate")}};if tr:=stringArg(a,"time_range");tr!=""&&tr!="any"{m:=map[string]string{"day":"Day","week":"Week","month":"Month","year":"Year"};v.Set("filters","ex1:\"ez"+m[tr]+"\"")};if start:=intArg(a,"start",1);start>1{v.Set("first",fmt.Sprint(start))};u.RawQuery=v.Encode();endpoint=u.String()
 	default:
-		u,_:=url.Parse("https://html.duckduckgo.com/html/");v:=u.Query();v.Set("q",q);u.RawQuery=v.Encode();endpoint=u.String();engine="duckduckgo"
+		u,_:=url.Parse("https://html.duckduckgo.com/html/");v:=u.Query();v.Set("q",q);safe:=stringArg(a,"safe");if safe=="off"{v.Set("kp","-2")}else if safe!=""{v.Set("kp","1")};if tr:=stringArg(a,"time_range");tr!=""&&tr!="any"{m:=map[string]string{"day":"d","week":"w","month":"m","year":"y"};v.Set("df",m[tr])};u.RawQuery=v.Encode();endpoint=u.String();engine="duckduckgo"
 	}
 	body,_,status,err:=tier4HTTP(ctx,endpoint,nil)
 	if err!=nil {
@@ -171,7 +171,7 @@ func (rt ToolRuntime) tier4Searx(ctx context.Context,a map[string]any)(any,error
 	base:=strings.TrimRight(strings.TrimSpace(os.Getenv("FUZECLI_SEARXNG_URL")),"/")
 	if base==""{return map[string]any{"available":false,"results":[]any{},"message":"FUZECLI_SEARXNG_URL is not configured; use web.search_multi."},nil}
 	u,err:=url.Parse(base);if err!=nil||u.Scheme!="https"&&u.Scheme!="http"||u.Hostname()==""{return nil,errors.New("FUZECLI_SEARXNG_URL must be an HTTP(S) URL")}
-	q:=u.Query();q.Set("q",stringArg(a,"query"));q.Set("format","json");if lang:=stringArg(a,"language");lang!=""{q.Set("language",lang)};u.RawQuery=q.Encode()
+	q:=u.Query();q.Set("q",stringArg(a,"query"));q.Set("format","json");if lang:=stringArg(a,"language");lang!=""{q.Set("language",lang)};if engines:=stringArray(a["engines"]);len(engines)>0{q.Set("engines",strings.Join(engines,","))};if tr:=stringArg(a,"time_range");tr!=""&&tr!="any"{m:=map[string]string{"day":"day","week":"week","month":"month","year":"year"};q.Set("time_range",m[tr])};u.RawQuery=q.Encode()
 	b,_,_,err:=tier4HTTP(ctx,u.String(),nil);if err!=nil{return map[string]any{"available":false,"results":[]any{},"message":err.Error()},nil}
 	var data struct{Results []struct{Title string `json:"title"`;URL string `json:"url"`;Content string `json:"content"`} `json:"results"`}
 	if err:=json.Unmarshal(b,&data);err!=nil{return nil,err};n:=intArg(a,"max_results",10);out:=[]tier4SearchItem{};for i,x:=range data.Results{if validPublicWebURL(x.URL){out=append(out,tier4SearchItem{x.Title,x.URL,x.Content,i+1,"searxng"})};if len(out)>=n{break}}
@@ -201,7 +201,7 @@ func (rt ToolRuntime) tier4StackExchange(ctx context.Context,a map[string]any)(a
 	return map[string]any{"query":a["query"],"results":out,"count":len(out),"source":"stackexchange","site":site,"quota_remaining":data.Quota},nil
 }
 func (rt ToolRuntime) tier4Scholar(ctx context.Context,a map[string]any)(any,error){
-	u,_:=url.Parse("https://api.semanticscholar.org/graph/v1/paper/search");q:=u.Query();q.Set("query",stringArg(a,"query"));q.Set("fields","title,authors,year,abstract,citationCount,url,openAccessPdf");q.Set("limit",fmt.Sprint(intArg(a,"max_results",10)));if y,ok:=a["year_from"];ok{q.Set("year",fmt.Sprint(y)+"-")};if y,ok:=a["year_to"];ok{if lo,ok2:=a["year_from"];ok2{q.Set("year",fmt.Sprint(lo)+"-"+fmt.Sprint(y))}else{q.Set("year","-"+fmt.Sprint(y))}};u.RawQuery=q.Encode()
+	u,_:=url.Parse("https://api.semanticscholar.org/graph/v1/paper/search");q:=u.Query();q.Set("query",stringArg(a,"query"));q.Set("fields","title,authors,year,abstract,citationCount,url,openAccessPdf");q.Set("limit",fmt.Sprint(intArg(a,"max_results",10)));if fields:=stringArray(a["fields_of_study"]);len(fields)>0{q.Set("fieldsOfStudy",strings.Join(fields,","))};if y,ok:=a["year_from"];ok{q.Set("year",fmt.Sprint(y)+"-")};if y,ok:=a["year_to"];ok{if lo,ok2:=a["year_from"];ok2{q.Set("year",fmt.Sprint(lo)+"-"+fmt.Sprint(y))}else{q.Set("year","-"+fmt.Sprint(y))}};u.RawQuery=q.Encode()
 	b,_,status,err:=tier4HTTP(ctx,u.String(),nil);if err!=nil{if status==429{return map[string]any{"available":false,"papers":[]any{},"count":0,"source":"semantic_scholar","message":"rate_limit"},nil};return nil,err}
 	var data struct{Data []map[string]any `json:"data"`};if err:=json.Unmarshal(b,&data);err!=nil{return nil,err};out:=[]map[string]any{};for _,p:=range data.Data{if boolArg(a,"open_access_only",false)&&p["openAccessPdf"]==nil{continue};if minC,ok:=a["min_citations"].(float64);ok&&numValue(p["citationCount"])<minC{continue};out=append(out,p)}
 	return map[string]any{"query":a["query"],"papers":out,"count":len(out),"available":true,"source":"semantic_scholar"},nil
@@ -209,7 +209,11 @@ func (rt ToolRuntime) tier4Scholar(ctx context.Context,a map[string]any)(any,err
 func numValue(v any)float64{switch n:=v.(type){case float64:return n;case int:return float64(n)};return 0}
 func (rt ToolRuntime) tier4Research(ctx context.Context,a map[string]any)(any,error){
 	topic:=stringArg(a,"topic");depth:=stringArg(a,"depth");maxSrc:=intArg(a,"max_sources",5);if depth=="quick"{maxSrc=2};if depth=="deep"{maxSrc=8};if maxSrc>10{maxSrc=10}
-	res,err:=rt.tier4SearchMulti(ctx,map[string]any{"query":topic,"max_results":maxSrc*2,"engines":[]any{"duckduckgo","google","bing"},"dedupe":true});if err!=nil{return nil,err}
+	searchQuery:=topic
+	if days:=intArg(a,"prefer_recent_days",0);days>0{searchQuery += " after:"+time.Now().Add(-time.Duration(days)*24*time.Hour).Format("2006-01-02")}
+	searchArgs:=map[string]any{"query":searchQuery,"max_results":maxSrc*2,"engines":[]any{"duckduckgo","google","bing"},"dedupe":true}
+	if lang:=stringArg(a,"language");lang!=""{searchArgs["language"]=lang}
+	res,err:=rt.tier4SearchMulti(ctx,searchArgs);if err!=nil{return nil,err}
 	obj,_:=res.(map[string]any);items,_:=obj["results"].([]tier4SearchItem);sources:=[]map[string]any{};var combined strings.Builder
 	for i,it:=range items{if i>=maxSrc{break};opened,e:=rt.webOpen(ctx,map[string]any{"url":it.URL,"max_chars":8000});if e!=nil{continue};m,_:=opened.(map[string]any);txt,_:=m["text"].(string);sources=append(sources,map[string]any{"title":it.Title,"url":it.URL,"chars":len(txt)});combined.WriteString("\n\n=== "+it.Title+" ("+it.URL+") ===\n\n"+txt)}
 	return map[string]any{"topic":topic,"sources":sources,"combined_text":truncate(combined.String(),60000),"count":len(sources),"depth":depth,"note":"Synthesize these sources in your next response. Call memory.remember separately only if the user asked to save findings."},nil
@@ -252,9 +256,9 @@ func (rt ToolRuntime) tier4ListMemories(a map[string]any)(any,error){
 }
 func containsAll(have,want []string)bool{for _,w:=range want{ok:=false;for _,h:=range have{if h==w{ok=true;break}};if !ok{return false}};return true}
 func (rt ToolRuntime) tier4Recall(a map[string]any)(any,error){
-	s,err:=rt.loadTier4State();if err!=nil{return nil,err};query:=strings.ToLower(stringArg(a,"query"));kind:=stringArg(a,"kind");scope:=stringArg(a,"scope");minConf:=floatArg(a,"min_confidence",0);limit:=intArg(a,"limit",10);now:=time.Now();type scored struct{m map[string]any;score int};all:=[]scored{}
-	for _,m:=range s.Memories{if m["status"]!="active"&& !boolArg(a,"include_superseded",false){continue};if kind!=""&&kind!="any"&&m["kind"]!=kind{continue};if scope!=""&&scope!="any"&&m["scope"]!=scope{continue};if numValue(m["confidence"])<minConf{continue};if exp,ok:=m["expires_at"].(string);ok{if t,e:=time.Parse(time.RFC3339,exp);e==nil&&now.After(t){continue}};text:=strings.ToLower(fmt.Sprint(m["content"]));score:=0;for _,term:=range strings.Fields(query){if len(term)>2&&strings.Contains(text,term){score++}};if score>0||query==""{all=append(all,scored{m,score})}}
-	sort.SliceStable(all,func(i,j int)bool{return all[i].score>all[j].score});out:=[]map[string]any{};for i,v:=range all{if i>=limit{break};out=append(out,v.m)};return map[string]any{"query":a["query"],"memories":out,"count":len(out)},nil
+	s,err:=rt.loadTier4State();if err!=nil{return nil,err};query:=strings.ToLower(stringArg(a,"query"));kind:=stringArg(a,"kind");scope:=stringArg(a,"scope");minConf:=floatArg(a,"min_confidence",0);limit:=intArg(a,"limit",10);now:=time.Now();recencyDays:=intArg(a,"recency_days",0);cutoff:=time.Time{};if recencyDays>0{cutoff=now.Add(-time.Duration(recencyDays)*24*time.Hour)};type scored struct{m map[string]any;score int};all:=[]scored{}
+	for _,m:=range s.Memories{if m["status"]!="active"&& !boolArg(a,"include_superseded",false){continue};if kind!=""&&kind!="any"&&m["kind"]!=kind{continue};if scope!=""&&scope!="any"&&m["scope"]!=scope{continue};if numValue(m["confidence"])<minConf{continue};if exp,ok:=m["expires_at"].(string);ok{if t,e:=time.Parse(time.RFC3339,exp);e==nil&&now.After(t){continue}};if !cutoff.IsZero(){created,ok:=m["created_at"].(string);if !ok{continue};t,e:=time.Parse(time.RFC3339,created);if e!=nil||t.Before(cutoff){continue}};text:=strings.ToLower(fmt.Sprint(m["content"]));score:=0;for _,term:=range strings.Fields(query){if len(term)>2&&strings.Contains(text,term){score++}};if score>0||query==""{all=append(all,scored{m,score})}}
+	sort.SliceStable(all,func(i,j int)bool{return all[i].score>all[j].score});out:=[]map[string]any{};for i,v:=range all{if i>=limit{break};out=append(out,v.m)};return map[string]any{"query":a["query"],"memories":out,"count":len(out),"recency_days":recencyDays},nil
 }
 func (rt ToolRuntime) tier4UpdateMemory(a map[string]any)(any,error){
 	s,err:=rt.loadTier4State();if err!=nil{return nil,err};id:=stringArg(a,"memory_id");for _,m:=range s.Memories{if m["memory_id"]!=id{continue};if v,ok:=a["confidence"];ok{m["confidence"]=v};if v,ok:=a["tags"];ok{m["tags"]=v};if v,ok:=a["status"];ok{m["status"]=v};if v,ok:=a["superseded_by"];ok{m["superseded_by"]=v};m["updated_at"]=time.Now().UTC().Format(time.RFC3339);if err:=rt.saveTier4State(s);err!=nil{return nil,err};return map[string]any{"updated":true,"memory_id":id},nil};return nil,fmt.Errorf("memory %q was not found",id)
