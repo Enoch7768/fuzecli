@@ -319,3 +319,25 @@ func TestPersistentStateMutationsRequireApproval(t *testing.T) {
 		if got != tc.want { t.Errorf("%s approval=%v, want %v", tc.name, got, tc.want) }
 	}
 }
+
+func TestMemoryRecallHonorsRecencyDays(t *testing.T) {
+	root := t.TempDir()
+	rt := ToolRuntime{Root: root}
+	now := time.Now().UTC()
+	state := tier4State{
+		Memories: []map[string]any{
+			{"memory_id":"recent","content":"Go provider reliability","kind":"fact","scope":"project","confidence":0.9,"status":"active","created_at":now.Add(-24*time.Hour).Format(time.RFC3339)},
+			{"memory_id":"old","content":"Go provider reliability","kind":"fact","scope":"project","confidence":0.9,"status":"active","created_at":now.Add(-90*24*time.Hour).Format(time.RFC3339)},
+		},
+		Profile: map[string]any{},
+		Feedback: []map[string]any{},
+	}
+	if err := rt.saveTier4State(state); err != nil { t.Fatal(err) }
+	got, err := rt.tier4Recall(map[string]any{"query":"Go provider reliability","recency_days":30,"limit":10})
+	if err != nil { t.Fatal(err) }
+	result, ok := got.(map[string]any); if !ok { t.Fatalf("unexpected result type %T", got) }
+	memories, ok := result["memories"].([]map[string]any); if !ok { t.Fatalf("unexpected memories type %T", result["memories"]) }
+	if len(memories) != 1 || memories[0]["memory_id"] != "recent" {
+		t.Fatalf("recency filter returned unexpected memories: %#v", memories)
+	}
+}
