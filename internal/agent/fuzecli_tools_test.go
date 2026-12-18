@@ -284,3 +284,38 @@ func TestWindowsShimCommandLineQuotesArgumentsAndRejectsInjection(t *testing.T) 
 		t.Fatal("shell metacharacters must be rejected before invoking a Windows command shim")
 	}
 }
+
+func TestSchemaValidatorEnforcesMaxProperties(t *testing.T) {
+	spec := map[string]any{
+		"type": "object",
+		"maxProperties": float64(2),
+		"properties": map[string]any{
+			"a": map[string]any{"type": "string"},
+			"b": map[string]any{"type": "string"},
+			"c": map[string]any{"type": "string"},
+		},
+		"additionalProperties": false,
+	}
+	if err := validateSchemaValue("$", map[string]any{"a":"1","b":"2"}, spec); err != nil {
+		t.Fatalf("object at maxProperties should pass: %v", err)
+	}
+	if err := validateSchemaValue("$", map[string]any{"a":"1","b":"2","c":"3"}, spec); err == nil || !strings.Contains(err.Error(), "at most 2") {
+		t.Fatalf("object above maxProperties should fail, got %v", err)
+	}
+}
+
+func TestPersistentStateMutationsRequireApproval(t *testing.T) {
+	cases := []struct{name, args string; want bool}{
+		{"memory.remember", `{"content":"x","kind":"fact","scope":"global"}`, true},
+		{"memory.update", `{"memory_id":"m1","confidence":0.8}`, true},
+		{"memory.forget", `{"memory_ids":["m1"],"confirm":true,"dry_run":false}`, true},
+		{"memory.forget", `{"memory_ids":["m1"],"dry_run":true}`, false},
+		{"profile.update", `{"preferred_name":"Ada"}`, true},
+		{"profile.reset", `{"fields":["preferred_name"],"dry_run":false,"confirm":true}`, true},
+		{"feedback.record", `{"rating":1,"target":"response"}`, true},
+	}
+	for _, tc := range cases {
+		got, _ := RequiresToolApproval(tc.name, json.RawMessage(tc.args))
+		if got != tc.want { t.Errorf("%s approval=%v, want %v", tc.name, got, tc.want) }
+	}
+}
