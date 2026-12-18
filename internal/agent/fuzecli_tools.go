@@ -249,6 +249,7 @@ func validateSchemaValue(path string, value any, spec map[string]any) error {
 	switch typeName {
 	case "object":
 		obj, ok := value.(map[string]any); if !ok { return fmt.Errorf("%s must be an object", path) }
+		if err := checkNumber(path, float64(len(obj)), spec, "", "maxProperties"); err != nil { return err }
 		props, _ := spec["properties"].(map[string]any)
 		required, _ := spec["required"].([]any)
 		for _, item := range required { key, _ := item.(string); if _, ok := obj[key]; !ok { return fmt.Errorf("%s.%s is required", path, key) } }
