@@ -7101,3 +7101,20 @@ A successful result contains `recorded: true` and a generated `feedback_id`.
 | Agent/model round-trip loop | `internal/agent/runner.go` |
 
 **Maintenance rule:** update this reference whenever the registry schema or runtime behavior changes. Re-count the registered definitions rather than manually assuming the tool count. The schemas are authoritative for argument contracts; handler code is authoritative for actual runtime behavior.
+
+## Runtime compliance status — 2026-12-19
+
+This reference describes the registered contract. The implementation audit found that registration and dispatch alone do not prove that every declared argument is honoured. The following corrections have since been committed:
+
+- The schema validator now enforces `maxProperties` on object values, including nested objects.
+- Persistent writes through `memory.remember`, `memory.update`, `profile.update`, and `feedback.record` now require the explicit approval path.
+- Non-dry-run `memory.forget` now requires explicit approval regardless of deletion batch size; dry runs remain approval-free.
+- `memory.recall.recency_days` now filters out memories older than the requested age.
+- Google, Bing, and DuckDuckGo search handlers now apply the supported safe-search and time-range controls; Google/Bing pagination offsets are applied.
+- SearXNG now forwards configured engine selection and time-range parameters.
+- Semantic Scholar now forwards `fields_of_study`.
+- `research.learn_topic` now forwards language preference and adds a recent-date search constraint when `prefer_recent_days` is supplied.
+
+Known limitation still present: `interaction.search` currently reports that no persisted interaction-history index is configured and returns no results. It is callable, but it is not a functioning history-search implementation.
+
+These changes have targeted regression tests for object property limits, persistent mutation approval policy, and memory recency filtering. They do not establish full end-to-end correctness for all 91 tools. Verify the latest Essential Tests workflow before treating these changes as passing.
