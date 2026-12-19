@@ -53,7 +53,7 @@ jobs:
           python-version: "3.11"
 
       - name: Compile FuzeAI Python sources
-        run: python -m py_compile training/fuzeai/model.py training/fuzeai/train_tokenizer.py training/fuzeai/train_cpu.py
+        run: python -m py_compile training/fuzeai/model.py training/fuzeai/train_tokenizer.py training/fuzeai/train_cpu.py training/fuzeai/generate_cpu.py
 
       - name: Run FuzeAI evaluation tooling tests
         run: python -m unittest discover -s training/fuzeai -p 'test_*.py' -v
