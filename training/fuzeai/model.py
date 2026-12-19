@@ -56,6 +56,16 @@ class FuzeAIConfig:
             raise ValueError(f"unknown model preset {name!r}; choose one of: {', '.join(presets)}")
         return cls(**(presets[name] | overrides))
 
+    def expected_parameter_count(self) -> int:
+        """Return the exact parameter count without allocating model weights."""
+        embedding = self.vocab_size * self.hidden_size
+        attention = 4 * self.hidden_size * self.hidden_size
+        feed_forward = 3 * self.hidden_size * self.intermediate_size
+        block_norms = 2 * self.hidden_size
+        blocks = self.num_layers * (attention + feed_forward + block_norms)
+        output = 0 if self.tie_embeddings else self.vocab_size * self.hidden_size
+        return embedding + blocks + self.hidden_size + output
+
     def to_dict(self) -> dict[str, object]:
         return asdict(self)
 
