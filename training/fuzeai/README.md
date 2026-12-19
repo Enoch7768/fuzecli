@@ -78,6 +78,8 @@ Do not jump straight to the 600M preset. First measure real CPU step time, token
 
 **Important current boundary:** the repository now contains the model architecture and CPU training path, but a dedicated checkpoint loader/generation endpoint and FuzeCLI provider integration for this custom architecture are still outstanding. A completed training loop is not yet a usable FuzeCLI model. Do not claim model capability until the checkpoint is loaded, generation works, and the frozen coding evaluations are run.
 
+The older `fuzeai_hf_endpoint.py` and `fuzeai_kaggle_gpu_endpoint.ipynb` serve a separate Hugging Face checkpoint using CUDA/4-bit loading. They are legacy GPU endpoint assets, not part of this CPU-only model-training path; do not use them for the current FuzeAI build.
+
 
 ## 1. Audit the actual Colab dataset
 
