@@ -2,6 +2,83 @@
 
 These scripts provide reproducible, repository-side evidence for the FuzeAI agent-intelligence phase. They do not access Google Drive or infer results.
 
+## CPU-only FuzeAI model build (current path)
+
+The model implementation, tokenizer trainer, and supervised training loop are now in this directory:
+
+- `model.py`: decoder-only Transformer (RoPE, RMSNorm, SwiGLU, causal attention, tied embeddings).
+- `train_tokenizer.py`: byte-level BPE tokenizer trained from the training split only.
+- `train_cpu.py`: CPU-only supervised training, assistant-only loss masking, memory-mapped token cache, gradient accumulation, validation, atomic checkpoints, and resume.
+- `test_model.py`: CPU architecture tests. These run when PyTorch is installed; the lightweight Go CI image skips them and compiles the Python sources.
+
+### Install
+
+Kaggle CPU runtimes commonly already have PyTorch. Check first:
+
+```bash
+python -c "import torch; print(torch.__version__); print('CUDA available:', torch.cuda.is_available())"
+```
+
+Do not enable or select CUDA for this project. If PyTorch is missing, install the CPU wheel separately, then install the remaining dependencies:
+
+```bash
+python -m pip install torch --index-url https://download.pytorch.org/whl/cpu
+python -m pip install -r training/fuzeai/requirements-cpu.txt
+```
+
+### Prepare tokenizer and run a pilot
+
+Only do this after the complete source dataset has been audited and grouped train/validation/test splits have been created. Fit the tokenizer on **train.jsonl only**:
+
+```bash
+python training/fuzeai/train_tokenizer.py \
+  --train /path/to/splits/train.jsonl \
+  --output /kaggle/working/FuzeAI/tokenizer/tokenizer.json \
+  --vocab-size 32000
+```
+
+Run a small CPU pilot first. The validation split is separate from training; the final test split must remain untouched:
+
+```bash
+python training/fuzeai/train_cpu.py \
+  --train /path/to/splits/train.jsonl \
+  --validation /path/to/splits/validation.jsonl \
+  --tokenizer /kaggle/working/FuzeAI/tokenizer/tokenizer.json \
+  --preset pilot \
+  --seq-len 256 \
+  --batch-size 1 \
+  --grad-accum 8 \
+  --steps 200 \
+  --cpu-threads 4 \
+  --output-dir /kaggle/working/FuzeAI/runs/pilot-v1
+```
+
+If interrupted, resume with the same data, tokenizer, model settings, and total step target:
+
+```bash
+python training/fuzeai/train_cpu.py \
+  --train /path/to/splits/train.jsonl \
+  --validation /path/to/splits/validation.jsonl \
+  --tokenizer /kaggle/working/FuzeAI/tokenizer/tokenizer.json \
+  --preset pilot --seq-len 256 --batch-size 1 --grad-accum 8 \
+  --steps 200 --cpu-threads 4 \
+  --output-dir /kaggle/working/FuzeAI/runs/pilot-v1 \
+  --resume /kaggle/working/FuzeAI/runs/pilot-v1/latest.pt
+```
+
+The run writes a manifest, token cache, periodic checkpoints, `latest.pt`, and (when validation is supplied) `best.pt`. Resume rejects a different model config, training-data hash, tokenizer hash, or validation-split hash.
+
+### Scaling policy
+
+- `pilot`: architecture and training-pipeline smoke test.
+- `medium`: intermediate optimization and data experiments.
+- `600m`: approximately 615.4M parameters with a 32K vocabulary.
+
+Do not jump straight to the 600M preset. First measure real CPU step time, tokens/second, peak RAM, checkpoint size, and validation behavior on the pilot and medium presets. The 600M preset is an architecture target, not a claim that the available CPU can train it to useful coding quality in a practical time.
+
+**Important current boundary:** the repository now contains the model architecture and CPU training path, but a dedicated checkpoint loader/generation endpoint and FuzeCLI provider integration for this custom architecture are still outstanding. A completed training loop is not yet a usable FuzeCLI model. Do not claim model capability until the checkpoint is loaded, generation works, and the frozen coding evaluations are run.
+
+
 ## 1. Audit the actual Colab dataset
 
 Run from the Kaggle notebook/runtime with the training JSONL available in the input or working directory. Kaggle input datasets are read-only, so write reports under `/kaggle/working`. If you have separate validation/test files, pass both to check exact conversation overlap. If the records include a scenario-family/cluster identifier, pass its actual metadata key with `--group-field`; do not assume a `project_id` exists:
