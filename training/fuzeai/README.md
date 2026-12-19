@@ -118,6 +118,22 @@ python training/fuzeai/train_cpu.py \
 
 The run writes a manifest, token cache, periodic checkpoints, `latest.pt`, and (when validation is supplied) `best.pt`. Resume rejects a different model config, training-data hash, tokenizer hash, or validation-split hash.
 
+### Run a trained checkpoint locally (CPU)
+
+After a checkpoint exists, run a local generation smoke test:
+
+```bash
+python training/fuzeai/generate_cpu.py \
+  --checkpoint /kaggle/working/FuzeAI/runs/pilot-v1/best.pt \
+  --tokenizer /kaggle/working/FuzeAI/tokenizer/tokenizer.json \
+  --prompt "Explain how a Go context cancellation should propagate through an HTTP handler." \
+  --max-new-tokens 160 \
+  --temperature 0
+```
+
+This currently uses a simple full-context forward pass for every generated token, so it is intended for correctness checks and small pilot models, not fast 600M inference. The custom checkpoint is not yet exposed as an OpenAI-compatible endpoint or connected to FuzeCLI's provider registry; that is the next integration milestone.
+
+
 ### Scaling policy
 
 - `pilot`: architecture and training-pipeline smoke test.
