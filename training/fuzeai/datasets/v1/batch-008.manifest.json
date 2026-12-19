@@ -1,0 +1,59 @@
+{
+  "dataset": "FuzeAI tool-call dataset",
+  "version": "v1",
+  "batch_id": "batch-008",
+  "sample_range": "FZTC-07001–FZTC-08000",
+  "sample_count": 1000,
+  "files": [
+    "batch-008-part-001.jsonl",
+    "batch-008-part-002.jsonl"
+  ],
+  "registered_tools": 91,
+  "tools_covered": 91,
+  "browser_samples": 400,
+  "browser_scenarios": 50,
+  "browser_tool_distribution": {
+    "browser.open": 50,
+    "browser.inspect": 50,
+    "browser.console": 50,
+    "browser.network": 50,
+    "browser.screenshot": 50,
+    "browser.click": 50,
+    "browser.type": 50,
+    "browser.select": 50
+  },
+  "workflow_groups": 650,
+  "focus": [
+    "50 browser regression scenarios across eight browser tools",
+    "target lifecycle: use the exact target ID returned by browser.open; reopen stale targets",
+    "observe rendered state, bounded console entries, resource timing and viewport screenshots",
+    "approval-aware click, type and select using test-only data",
+    "trace browser symptoms to relevant source code and references",
+    "preview changes where supported; preserve unrelated working-tree edits",
+    "retest original failure and check regressions after fixes",
+    "light/dark contrast, responsive layout, keyboard focus and reduced motion"
+  ],
+  "browser_contracts": [
+    "browser.inspect returns bounded page title, URL, ready state, visible text and optional selected element",
+    "browser.network returns bounded resource timing; not response bodies, HTTP status or full DevTools events",
+    "browser.click, browser.type and browser.select require approval and may cause side effects",
+    "target IDs are symbolic placeholders, not live browser identifiers"
+  ],
+  "supervision": "Synthetic tool selection and argument construction only. No real browser observations, tool results, executed edits, test outcomes or claims of successful repair are included.",
+  "validation": {
+    "unique_prompts": 1000,
+    "unique_ids": 1000,
+    "unknown_tools": 0,
+    "required_or_additional_argument_errors": 0,
+    "basic_type_and_enum_errors": 0,
+    "protocol_errors": 0,
+    "metadata_errors": 0,
+    "duplicates_against_batches_001_to_007": 0,
+    "github_fetched_files": true
+  },
+  "registry_blob_sha": "9b419370f7180cc631edd5df49a941f0d733a8e4",
+  "part_blobs": {
+    "part_001": "2fd23566dec0266ad8f0b18c451b3e20a5de5010",
+    "part_002": "65de27536586142d3ce77f2c2f6b255165481828"
+  }
+}
