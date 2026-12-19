@@ -1,0 +1,60 @@
+{
+  "dataset": "FuzeAI tool-call dataset",
+  "version": "v1",
+  "batch_id": "batch-009",
+  "sample_range": "FZTC-08001–FZTC-09000",
+  "sample_count": 1000,
+  "files": [
+    "batch-009-part-001.jsonl",
+    "batch-009-part-002.jsonl"
+  ],
+  "registered_tools": 91,
+  "tools_covered": 91,
+  "browser_samples": 400,
+  "browser_scenarios": 50,
+  "recovery_samples": 600,
+  "recovery_workflow_groups": 75,
+  "workflow_stages": 8,
+  "focus": [
+    "failure recovery and multi-step task planning",
+    "browser target lifecycle, page evidence, console, resource timing and screenshots",
+    "source tracing and contract comparison",
+    "safe minimal change preparation and dry-run where supported",
+    "focused verification, original-failure retest and regression checks",
+    "permission-denied, timeout, stale target, incomplete result and concurrent-change recovery",
+    "honest reporting: no success claims without tool results"
+  ],
+  "browser_tool_distribution": {
+    "browser.open": 50,
+    "browser.inspect": 50,
+    "browser.console": 50,
+    "browser.network": 50,
+    "browser.screenshot": 50,
+    "browser.click": 50,
+    "browser.type": 50,
+    "browser.select": 50
+  },
+  "supervision": "Synthetic single-tool-call selection and argument construction records linked by workflow_group_id and ordered workflow_step. These are not multi-message execution traces; no tool outputs, browser observations, applied edits or test results are fabricated.",
+  "browser_contracts": [
+    "browser.inspect returns bounded visible page and selected-element information",
+    "browser.network returns resource timing only, not HTTP status or response bodies",
+    "click/type/select require approval and may cause side effects",
+    "target IDs in examples are symbolic placeholders; use the actual ID returned at runtime"
+  ],
+  "validation": {
+    "unique_prompts": 1000,
+    "unique_ids": 1000,
+    "unknown_tools": 0,
+    "required_or_additional_argument_errors": 0,
+    "basic_type_and_enum_errors": 0,
+    "protocol_errors": 0,
+    "metadata_errors": 0,
+    "duplicates_against_batches_001_to_008": 0,
+    "github_readback_verified": true
+  },
+  "part_blobs": {
+    "part_001": "21c09eda22ca12be74eacd4818984381b0cb8bb6",
+    "part_002": "b1159342e1b7c47b610dc81213c8261741c0da44"
+  },
+  "registry_blob_sha": "9b419370f7180cc631edd5df49a941f0d733a8e4"
+}
