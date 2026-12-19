@@ -7,7 +7,7 @@
   "registered_tools": 91,
   "tools_covered": 91,
   "browser_samples": 500,
-  "browser_scenarios": 62,
+  "browser_scenarios": 63,
   "browser_tool_distribution": {
     "browser.open": 63,
     "browser.inspect": 63,
@@ -65,7 +65,8 @@
     "unknown_tools": 0,
     "missing_or_extra_required_arguments": 0,
     "enum_and_basic_type_errors": 0,
-    "metadata_errors": 0
+    "metadata_errors": 0,
+    "browser_scenarios": 63
   },
   "registry_blob_sha": "d84054a76e2c8982eb93c76d9c7049155db6540c",
   "batch_blob_sha": "020a8e74542fa67a9a52aa2a4659fc776f6f83b5",
