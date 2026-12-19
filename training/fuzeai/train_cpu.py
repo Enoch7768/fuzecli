@@ -72,6 +72,9 @@ def prepare_token_cache(source: Path, tokenizer_path: Path, cache_dir: Path, tok
         if path.exists():
             path.unlink()
 
+    if array("I").itemsize != 4 or array("i").itemsize != 4:
+        raise RuntimeError("FuzeAI token cache requires 32-bit C integer arrays on this platform")
+
     special = {name: tokenizer.token_to_id(token) for name, token in {
         "pad": "<|pad|>", "unk": "<|unk|>", "bos": "<|bos|>", "end": "<|end|>",
         **{role: marker for role, marker in ROLE_TOKENS.items()},
