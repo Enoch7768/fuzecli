@@ -17,9 +17,11 @@
   "registry_source": "internal/agent/fuzecli_tools.go",
   "registry_source_blob_sha": "d84054a76e2c8982eb93c76d9c7049155db6540c",
   "registry_snapshot_blob_sha": "9b419370f7180cc631edd5df49a941f0d733a8e4",
-  "batch_blob_sha": "2ef04398d45302bce51e8a837ef67abe30ccc6ae",
+  "batch_blob_sha": "89a6ed220391f8c97683b38101b715376b869866",
   "auditor_updated": true,
   "auditor_test_file_updated": true,
   "status": "uploaded_to_branch_not_merged",
-  "validation_notes": "After prompt refinement: verified exactly 1,000 JSONL records, 1,000 unique prompts, 1,000 unique tool-call targets, all 91 registered tools represented, and zero recursive JSON Schema validation errors. Tool-call result payloads are intentionally absent."
+  "validation_notes": "Verified 1,000 JSONL records, 1,000 unique prompts, all 91 tools represented, 546 non-singleton-capable scenario groups, and zero recursive schema errors including required properties, additionalProperties, types, enums, string patterns/lengths, numeric bounds, and array bounds. Execution results are intentionally absent.",
+  "unique_scenario_groups": 546,
+  "grouping": "tool identity + prompt archetype; related examples stay together during group-aware splitting"
 }
