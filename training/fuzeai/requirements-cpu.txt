@@ -1,4 +1,5 @@
-# Install PyTorch from the official CPU wheel index for the current Python/OS.
-# Kaggle CPU images often already include PyTorch; do not reinstall it unnecessarily.
+# Install PyTorch separately from its official CPU-only wheel index when needed:
+# python -m pip install torch --index-url https://download.pytorch.org/whl/cpu
+# Kaggle CPU images often include PyTorch already; check before reinstalling.
 numpy>=1.26
 tokenizers>=0.20
