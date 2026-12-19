@@ -145,6 +145,7 @@ def atomic_checkpoint(path: Path, payload: dict[str, Any]) -> None:
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--train", required=True, type=Path, help="Audited training-split JSONL only")
+    parser.add_argument("--validation", type=Path, help="Separate validation-split JSONL; never use the final test split here")
     parser.add_argument("--tokenizer", required=True, type=Path, help="FuzeAI tokenizer.json")
     parser.add_argument("--output-dir", required=True, type=Path)
     parser.add_argument("--preset", choices=("pilot", "medium", "600m"), default="pilot")
@@ -169,6 +170,10 @@ def main() -> int:
 
     if not args.train.is_file() or not args.tokenizer.is_file():
         parser.error("training JSONL and tokenizer files must exist")
+    if args.validation and not args.validation.is_file():
+        parser.error(f"validation file does not exist: {args.validation}")
+    if args.validation and args.validation.resolve() == args.train.resolve():
+        parser.error("training and validation files must be separate")
     if args.seq_len < 8 or args.batch_size < 1 or args.grad_accum < 1 or args.steps < 1:
         parser.error("seq-len must be >=8; batch-size, grad-accum, and steps must be positive")
     if args.learning_rate <= 0 or args.min_learning_rate < 0 or args.min_learning_rate > args.learning_rate:
@@ -195,7 +200,6 @@ def main() -> int:
 
     tokenizer = Tokenizer.from_file(str(args.tokenizer))
     vocab_size = tokenizer.get_vocab_size()
-    config = FuzeAIConfig.preset("pilot", vocab_size=vocab_size, max_seq_len=args.seq_len)
     # The target architecture is selected by the requested preset, never by available accelerator hardware.
     config = FuzeAIConfig.preset(args.preset, vocab_size=vocab_size, max_seq_len=args.seq_len)
 
@@ -211,6 +215,16 @@ def main() -> int:
 
     tokens = np.memmap(token_path, dtype=np.uint32, mode="r")
     labels = np.memmap(label_path, dtype=np.int32, mode="r")
+    validation_tokens = validation_labels = None
+    validation_sha256 = None
+    if args.validation:
+        validation_cache = args.output_dir / "validation-cache"
+        val_token_path, val_label_path, val_count = prepare_token_cache(args.validation, args.tokenizer, validation_cache, tokenizer)
+        if val_count <= args.seq_len + 1:
+            raise SystemExit(f"not enough validation tokens for sequence length {args.seq_len}: found {val_count}")
+        validation_tokens = np.memmap(val_token_path, dtype=np.uint32, mode="r")
+        validation_labels = np.memmap(val_label_path, dtype=np.int32, mode="r")
+        validation_sha256 = sha256(args.validation)
     model = FuzeAIModel(config).to(device="cpu")
     optimizer = torch.optim.AdamW(model.parameters(), lr=args.learning_rate, weight_decay=args.weight_decay, betas=(0.9, 0.95), foreach=False)
     start_step = 0
@@ -232,6 +246,8 @@ def main() -> int:
             raise SystemExit("resume checkpoint model config does not match requested preset/tokenizer/sequence length")
         if checkpoint.get("train_sha256") != sha256(args.train) or checkpoint.get("tokenizer_sha256") != sha256(args.tokenizer):
             raise SystemExit("resume checkpoint data or tokenizer hash does not match current inputs")
+        if checkpoint.get("validation_sha256") != validation_sha256:
+            raise SystemExit("resume checkpoint validation split does not match current inputs")
         model.load_state_dict(checkpoint["model"])
         optimizer.load_state_dict(checkpoint["optimizer"])
         scheduler.load_state_dict(checkpoint["scheduler"])
@@ -253,6 +269,8 @@ def main() -> int:
         "tokenizer_path": str(args.tokenizer.resolve()),
         "tokenizer_sha256": sha256(args.tokenizer),
         "token_count": token_count,
+        "validation_path": str(args.validation.resolve()) if args.validation else None,
+        "validation_sha256": validation_sha256,
         "sequence_length": args.seq_len,
         "batch_size": args.batch_size,
         "gradient_accumulation": args.grad_accum,
@@ -296,16 +314,16 @@ def main() -> int:
             running_loss = 0.0
 
         eval_loss = None
-        if args.eval_every and step_number % args.eval_every == 0:
-            eval_loss = evaluate(model, tokens, labels, args.seq_len, args.eval_batches, np_rng)
-            print(json.dumps({"step": step_number, "train_eval_loss": round(eval_loss, 6)}))
+        if validation_tokens is not None and validation_labels is not None and args.eval_every and step_number % args.eval_every == 0:
+            eval_loss = evaluate(model, validation_tokens, validation_labels, args.seq_len, args.eval_batches, np_rng)
+            print(json.dumps({"step": step_number, "validation_loss": round(eval_loss, 6)}))
             if eval_loss < best_eval:
                 best_eval = eval_loss
                 atomic_checkpoint(args.output_dir / "best.pt", {
                     "step": step_number, "config": config.to_dict(), "model": model.state_dict(),
                     "optimizer": optimizer.state_dict(), "scheduler": scheduler.state_dict(),
                     "best_eval_loss": best_eval, "train_sha256": sha256(args.train),
-                    "tokenizer_sha256": sha256(args.tokenizer), "torch_rng_state": torch.get_rng_state(),
+                    "validation_sha256": validation_sha256, "tokenizer_sha256": sha256(args.tokenizer), "torch_rng_state": torch.get_rng_state(),
                     "numpy_rng_state": np_rng.bit_generator.state, "python_rng_state": random.getstate(),
                 })
 
@@ -314,7 +332,7 @@ def main() -> int:
                 "step": step_number, "config": config.to_dict(), "model": model.state_dict(),
                 "optimizer": optimizer.state_dict(), "scheduler": scheduler.state_dict(),
                 "best_eval_loss": best_eval, "train_sha256": sha256(args.train),
-                "tokenizer_sha256": sha256(args.tokenizer), "torch_rng_state": torch.get_rng_state(),
+                "validation_sha256": validation_sha256, "tokenizer_sha256": sha256(args.tokenizer), "torch_rng_state": torch.get_rng_state(),
                 "numpy_rng_state": np_rng.bit_generator.state, "python_rng_state": random.getstate(),
             }
             atomic_checkpoint(args.output_dir / f"checkpoint-step-{step_number:08d}.pt", payload)
