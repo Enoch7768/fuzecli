@@ -40,3 +40,19 @@ See [batch-002.jsonl](batch-002.jsonl) and [batch-002.manifest.json](batch-002.m
 - Execution results: not included; this remains synthetic tool-selection and argument-construction supervision
 
 See [batch-003.jsonl](batch-003.jsonl) and [batch-003.manifest.json](batch-003.manifest.json).
+
+
+## Batch 004 — personalized tool use and design constraints
+
+- Samples: 1,000 (`FZTC-03001` through `FZTC-04000`)
+- Tool coverage: all 91 registered tools, 10 or 11 examples per tool
+- Prompt style: casual imperfect English, short fragments, typos, direct requests, corrections and follow-up constraints
+- Project context: FuzeCLI, FuzeAI, SmartStudyPro and Musician's Notebook
+- Design requirements: original branding, strong light/dark contrast, no generic AI visual styling, responsive keyboard-accessible UI and purposeful motion
+- Research references: Emil Kowalski design engineering skills, Motion, Origin UI, daisyUI, Componentry.dev, Theatre.js, Threlte, Three.js, Spline, Impeccable and Taste Skill
+- Mutating operations: preview/dry-run and non-destructive actions where supported
+- Runtime IDs: browser/process/memory/expected-HEAD identifiers are symbolic placeholders, never claims of real runtime IDs
+- Validation: independent recursive registry-schema validation; zero errors or cross-batch duplicate prompts
+- Execution results: not included; synthetic tool-selection and argument-construction supervision only
+
+See [batch-004.jsonl](batch-004.jsonl) and [batch-004.manifest.json](batch-004.manifest.json).
