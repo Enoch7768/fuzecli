@@ -72,3 +72,17 @@ See [batch-004.jsonl](batch-004.jsonl) and [batch-004.manifest.json](batch-004.m
 - Execution results: not included; these are synthetic tool-selection and workflow-planning examples, not claims that a browser was actually run
 
 See [batch-005.jsonl](batch-005.jsonl) and [batch-005.manifest.json](batch-005.manifest.json).
+
+
+## Batch 006 — browser recovery and iterative self-debugging
+
+- Samples: 1,000 (`FZTC-05001` through `FZTC-06000`)
+- Tool coverage: all 91 registered tools
+- Headless browser: 400 examples, 50 for each of the 8 browser tools
+- Failure scenarios: 50, including stale/closed targets, changed selectors, detached elements, hydration, console errors, resource timing, SPA navigation, responsive regressions, accessibility and contrast
+- Workflow: observe, reproduce, record evidence, form a falsifiable hypothesis, inspect source, make a minimal fix, reload, retest the original failure and check regressions
+- Safety: browser interactions still require approval; symbolic target IDs are not real IDs
+- Truthfulness: synthetic tool-call planning only; no fabricated browser observations or successful fix claims
+- Validation: 1,000 unique prompts, zero cross-batch duplicates, all 91 tools covered, zero recursive schema errors
+
+See [batch-006.jsonl](batch-006.jsonl) and [batch-006.manifest.json](batch-006.manifest.json).
