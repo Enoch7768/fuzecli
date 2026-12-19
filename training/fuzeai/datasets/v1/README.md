@@ -86,3 +86,18 @@ See [batch-005.jsonl](batch-005.jsonl) and [batch-005.manifest.json](batch-005.m
 - Validation: 1,000 unique prompts, zero cross-batch duplicates, all 91 tools covered, zero recursive schema errors
 
 See [batch-006.jsonl](batch-006.jsonl) and [batch-006.manifest.json](batch-006.manifest.json).
+
+
+## Batch 007 — multi-stage browser diagnosis and code verification
+
+- Samples: 1,000 (`FZTC-06001` through `FZTC-07000`)
+- Tool coverage: all 91 registered tools
+- Headless browser: 500 examples across 62 failure scenarios
+- Browser workflow: open a page, retain the exact returned target ID, inspect visible state, inspect console and resource timing, capture screenshots, and only interact after checking the selector and approval requirements
+- Repair workflow: connect the browser symptom to source code, inspect relevant files and references, make a minimal justified change, reload, retest the original issue and check regressions
+- Browser contract limits are explicit: inspect is bounded visible page/selected-element information; network is resource timing, not response bodies or full DevTools events
+- Personalization: preserve SmartStudyPro branding, verify both themes, phone/tablet layout, keyboard focus and reduced motion; avoid generic visual styling
+- Safety and truthfulness: symbolic target IDs are placeholders; no fabricated browser results or successful fix claims; click/type/select remain approval-gated
+- Validation: all 91 tools covered, 1,000 unique prompts, zero cross-batch duplicates, zero schema/metadata errors
+
+See [batch-007.jsonl](batch-007.jsonl) and [batch-007.manifest.json](batch-007.manifest.json).
