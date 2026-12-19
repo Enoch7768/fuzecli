@@ -207,6 +207,30 @@ def main() -> int:
     config = FuzeAIConfig.preset(args.preset, vocab_size=vocab_size, max_seq_len=args.seq_len)
 
     args.output_dir.mkdir(parents=True, exist_ok=True)
+    run_manifest_path = args.output_dir / "run_manifest.json"
+    run_identity = {
+        "preset": args.preset,
+        "config": config.to_dict(),
+        "train_sha256": sha256(args.train),
+        "tokenizer_sha256": sha256(args.tokenizer),
+        "validation_sha256": sha256(args.validation) if args.validation else None,
+        "sequence_length": args.seq_len,
+        "batch_size": args.batch_size,
+        "gradient_accumulation": args.grad_accum,
+        "steps": args.steps,
+        "learning_rate": args.learning_rate,
+        "min_learning_rate": args.min_learning_rate,
+        "weight_decay": args.weight_decay,
+        "warmup_steps": args.warmup_steps,
+        "seed": args.seed,
+    }
+    if run_manifest_path.exists():
+        existing_manifest = json.loads(run_manifest_path.read_text(encoding="utf-8"))
+        existing_identity = {key: existing_manifest.get(key) for key in run_identity}
+        if existing_identity != run_identity:
+            raise SystemExit("output directory belongs to a different run; choose a new --output-dir")
+        if not args.resume and (args.output_dir / "latest.pt").exists():
+            raise SystemExit("a checkpoint already exists in this output directory; pass --resume or choose a new --output-dir")
     cache_dir = args.output_dir / "cache"
     if args.rebuild_cache and cache_dir.exists():
         for child in cache_dir.iterdir():
@@ -275,24 +299,16 @@ def main() -> int:
 
     manifest = {
         "model": "FuzeAI",
-        "preset": args.preset,
-        "config": config.to_dict(),
+        **run_identity,
         "parameter_count": model.parameter_count(),
         "device": "cpu",
         "cpu_threads": args.cpu_threads,
         "train_path": str(args.train.resolve()),
-        "train_sha256": sha256(args.train),
         "tokenizer_path": str(args.tokenizer.resolve()),
-        "tokenizer_sha256": sha256(args.tokenizer),
         "token_count": token_count,
         "validation_path": str(args.validation.resolve()) if args.validation else None,
-        "validation_sha256": validation_sha256,
-        "sequence_length": args.seq_len,
-        "batch_size": args.batch_size,
-        "gradient_accumulation": args.grad_accum,
-        "seed": args.seed,
     }
-    (args.output_dir / "run_manifest.json").write_text(json.dumps(manifest, indent=2) + "\n", encoding="utf-8")
+    run_manifest_path.write_text(json.dumps(manifest, indent=2) + "\n", encoding="utf-8")
     print(json.dumps(manifest, indent=2))
 
     model.train()
