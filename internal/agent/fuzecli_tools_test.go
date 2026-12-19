@@ -342,3 +342,28 @@ func TestMemoryRecallHonorsRecencyDays(t *testing.T) {
 		t.Fatalf("recency filter returned unexpected memories: %#v", memories)
 	}
 }
+
+func TestToolApprovalPolicyMatchesSchemaDefaults(t *testing.T) {
+	cases := []struct {
+		name string
+		args string
+		want bool
+	}{
+		{"verify.run", `{"checks":["test"]}`, true},
+		{"verify.run", `{"checks":["test"],"dry_run":true}`, false},
+		{"memory.forget", `{}`, false},
+		{"memory.forget", `{"memory_ids":["mem-1"],"dry_run":false,"confirm":true}`, true},
+		{"memory.forget", `{"memory_ids":["mem-1"],"dry_run":true}`, false},
+		{"profile.reset", `{}`, false},
+		{"profile.reset", `{"fields":["locale"],"dry_run":false,"confirm":true}`, true},
+		{"profile.reset", `{"fields":["locale"],"dry_run":true}`, false},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name+"/"+tc.args, func(t *testing.T) {
+			requires, _ := toolRequiresApproval(tc.name, json.RawMessage(tc.args))
+			if requires != tc.want {
+				t.Fatalf("toolRequiresApproval(%s, %s) = %v, want %v", tc.name, tc.args, requires, tc.want)
+			}
+		})
+	}
+}
