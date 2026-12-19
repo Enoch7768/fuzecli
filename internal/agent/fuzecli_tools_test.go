@@ -334,7 +334,7 @@ func TestMemoryRecallHonorsRecencyDays(t *testing.T) {
 		Feedback: []map[string]any{},
 	}
 	if err := rt.saveTier4State(state); err != nil { t.Fatal(err) }
-	got, err := rt.tier4Recall(map[string]any{"query":"Go provider reliability","recency_days":30,"limit":10})
+	got, err := rt.tier4Recall(map[string]any{"query":"Go provider reliability","recency_days":float64(30),"limit":10})
 	if err != nil { t.Fatal(err) }
 	result, ok := got.(map[string]any); if !ok { t.Fatalf("unexpected result type %T", got) }
 	memories, ok := result["memories"].([]map[string]any); if !ok { t.Fatalf("unexpected memories type %T", result["memories"]) }
