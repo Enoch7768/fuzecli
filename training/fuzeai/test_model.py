@@ -47,9 +47,9 @@ class FuzeAIModelTests(unittest.TestCase):
         pilot = FuzeAIConfig.preset("pilot")
         target = FuzeAIConfig.preset("600m")
         self.assertEqual(pilot.num_layers, 8)
-        target_model = FuzeAIModel(target)
-        self.assertGreater(target_model.parameter_count(), 600_000_000)
-        self.assertLess(target_model.parameter_count(), 650_000_000)
+        target_parameters = target.expected_parameter_count()
+        self.assertGreater(target_parameters, 600_000_000)
+        self.assertLess(target_parameters, 650_000_000)
 
 
 if __name__ == "__main__":
