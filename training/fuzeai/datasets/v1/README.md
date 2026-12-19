@@ -11,3 +11,17 @@
 This batch teaches selection and argument formatting. It is not a genuine execution-trace corpus. Later result-interpretation and recovery batches must use real, captured FuzeCLI results or remain clearly labelled as scenario reasoning rather than executed traces.
 
 Every row has a unique sample ID. Scenario-group IDs are shared by samples with the same registered tool and prompt archetype so group-aware splitting can keep related examples together. The assistant target is a serialized `fuze-agent-v1` tool-call envelope. The arguments passed recursive JSON Schema validation against the canonical registry snapshot: 1,000 records checked and zero schema errors.
+
+
+## Batch 002
+
+- Samples: 1,000 (`FZTC-01001` through `FZTC-02000`)
+- Tool coverage: all 91 registered tools, 10 or 11 examples each
+- Unique prompts: 1,000
+- Scenario groups: 273 (tool + prompt family)
+- Protocol: `fuze-agent-v1`
+- Supervision: synthetic tool selection and argument construction only
+- Execution results: not included
+- Validation: zero schema and integrity errors against the registry snapshot
+
+See [batch-002.jsonl](batch-002.jsonl) and [batch-002.manifest.json](batch-002.manifest.json).
