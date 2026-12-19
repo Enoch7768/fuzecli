@@ -222,6 +222,7 @@ def main() -> int:
         "min_learning_rate": args.min_learning_rate,
         "weight_decay": args.weight_decay,
         "warmup_steps": args.warmup_steps,
+        "gradient_clip": args.gradient_clip,
         "seed": args.seed,
     }
     if run_manifest_path.exists():
@@ -231,6 +232,8 @@ def main() -> int:
             raise SystemExit("output directory belongs to a different run; choose a new --output-dir")
         if not args.resume and (args.output_dir / "latest.pt").exists():
             raise SystemExit("a checkpoint already exists in this output directory; pass --resume or choose a new --output-dir")
+    elif (args.output_dir / "latest.pt").exists() and not args.resume:
+        raise SystemExit("output directory contains an untracked checkpoint; choose a new --output-dir or provide --resume")
     cache_dir = args.output_dir / "cache"
     if args.rebuild_cache and cache_dir.exists():
         for child in cache_dir.iterdir():
