@@ -1,10 +1,15 @@
 import unittest
 
-import torch
+try:
+    import torch
+except ImportError:
+    torch = None
 
-from model import FuzeAIConfig, FuzeAIModel
+if torch is not None:
+    from model import FuzeAIConfig, FuzeAIModel
 
 
+@unittest.skipIf(torch is None, 'PyTorch is installed in the CPU training runtime, not the lightweight Go CI image')
 class FuzeAIModelTests(unittest.TestCase):
     def setUp(self) -> None:
         torch.manual_seed(7)
