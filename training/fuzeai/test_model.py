@@ -43,6 +43,7 @@ class FuzeAIModelTests(unittest.TestCase):
 
     def test_parameter_count_deduplicates_tied_weights(self) -> None:
         self.assertEqual(self.model.parameter_count(), sum(p.numel() for p in self.model.parameters()))
+        self.assertEqual(self.config.expected_parameter_count(), self.model.parameter_count())
 
     def test_rejects_oversized_sequence(self) -> None:
         with self.assertRaisesRegex(ValueError, "maximum"):
