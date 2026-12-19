@@ -56,3 +56,19 @@ See [batch-003.jsonl](batch-003.jsonl) and [batch-003.manifest.json](batch-003.m
 - Execution results: not included; synthetic tool-selection and argument-construction supervision only
 
 See [batch-004.jsonl](batch-004.jsonl) and [batch-004.manifest.json](batch-004.manifest.json).
+
+
+## Batch 005 — headless browser, debugging and self-correction
+
+- Samples: 1,000 (`FZTC-04001` through `FZTC-05000`)
+- Tool coverage: all 91 registered tools
+- Headless browser: 200 examples, 25 each for the 8 registered browser tools
+- Workflow groups: 35 linked scenario groups
+- Browser workflow: open page, preserve the actual returned target ID, inspect visible DOM/text, read console and resource timing, capture screenshot evidence, interact only after checking selectors and approval, then reload and verify
+- Self-correction: reproduce first, separate observation from hypothesis, trace root cause, make a minimal fix, inspect again, run checks, and revise if the issue remains
+- Project-specific checks: SmartStudyPro original branding, light/dark contrast, mobile/tablet layout, keyboard focus, reduced motion and no generic AI styling
+- Browser limits are explicit: inspect is not arbitrary full-DOM/JavaScript evaluation; network is bounded resource timing, not response bodies or complete DevTools events
+- Validation: all 91 registered tools covered, 1,000 unique prompts, zero cross-batch duplicates and zero recursive schema errors
+- Execution results: not included; these are synthetic tool-selection and workflow-planning examples, not claims that a browser was actually run
+
+See [batch-005.jsonl](batch-005.jsonl) and [batch-005.manifest.json](batch-005.manifest.json).
