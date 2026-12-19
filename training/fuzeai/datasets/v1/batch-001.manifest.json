@@ -15,10 +15,11 @@
   "execution_results_included": false,
   "schema_validation": "recursive JSON Schema validation against the canonical tool registry snapshot; 0 errors",
   "registry_source": "internal/agent/fuzecli_tools.go",
-  "registry_source_blob_sha": "fetched source blob SHA recorded in registry snapshot",
+  "registry_source_blob_sha": "d84054a76e2c8982eb93c76d9c7049155db6540c",
   "registry_snapshot_blob_sha": "9b419370f7180cc631edd5df49a941f0d733a8e4",
   "batch_blob_sha": "82ca3265515c1b6ad944232e7ad907c132d57db7",
   "auditor_updated": true,
   "auditor_test_file_updated": true,
-  "status": "uploaded_to_branch_not_merged"
+  "status": "uploaded_to_branch_not_merged",
+  "validation_notes": "Verified 1,000 JSONL records, 1,000 unique prompts, 1,000 unique tool-call targets, coverage of all 91 registered tools, and zero recursive schema validation errors."
 }
