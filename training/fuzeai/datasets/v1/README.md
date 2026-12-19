@@ -101,3 +101,17 @@ See [batch-006.jsonl](batch-006.jsonl) and [batch-006.manifest.json](batch-006.m
 - Validation: all 91 tools covered, 1,000 unique prompts, zero cross-batch duplicates, zero schema/metadata errors
 
 See [batch-007.jsonl](batch-007.jsonl) and [batch-007.manifest.json](batch-007.manifest.json).
+
+
+## Batch 008 — browser regression and safe code repair
+
+- Samples: 1,000 (`FZTC-07001` through `FZTC-08000`), stored in two JSONL parts
+- Tool coverage: all 91 registered tools
+- Headless browser: 400 samples across 50 regression scenarios, evenly distributed across eight browser tools
+- Browser coverage: target lifecycle, page inspection, console buffer, resource timing, screenshots, approval-gated interactions and safe test-only data
+- Repair workflow: connect browser symptoms to source investigation, preview changes where supported, preserve unrelated work, and retest the original failure plus regressions
+- Design checks: both themes, responsive layout, keyboard focus and reduced motion
+- Tool contract limitations and symbolic target IDs are explicitly documented; no fabricated runtime results or successful fixes
+- Validation after fetching both files from GitHub: 1,000 unique prompts and IDs, all 91 tools covered, zero schema/protocol/metadata errors, zero prompt duplicates against batches 001–007
+
+Files: [part 001](batch-008-part-001.jsonl), [part 002](batch-008-part-002.jsonl), [manifest](batch-008.manifest.json).
