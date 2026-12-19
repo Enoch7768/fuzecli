@@ -255,3 +255,23 @@ The same command runs in the essential provider/FuzeAI CI job.
 - [ ] Formalize explicit consent and scope for persistent project memory.
 
 The unchecked items require execution in the user's Kaggle/provider environment or additional repository fixtures. Do not mark Phase 4 experimentally complete until the benchmark artifacts and execution evidence exist and are reviewed.
+
+
+## 8. FuzeCLI tool-call dataset batches
+
+The canonical tool-call dataset is stored in `training/fuzeai/datasets/v1/`.
+
+Batch 001 contains 1,000 synthetic tool-selection and argument-construction examples. It covers all 91 namespaced tools in the canonical registry snapshot and uses the `fuze-agent-v1` response envelope. Each row includes a unique sample ID, scenario-group ID, source label, protocol version, tool name, and the source registry blob SHA.
+
+These are **not execution traces**: the assistant target ends at the tool-call request. No tool result is fabricated. The dataset auditor validates the protocol envelope, tool identity, required arguments, JSON Schema types, enums, array constraints, and additional-property rules against `datasets/v1/tool_registry_snapshot.json`.
+
+Audit a batch from the repository root:
+
+```bash
+python training/fuzeai/audit_dataset.py \
+  training/fuzeai/datasets/v1/batch-001.jsonl \
+  --group-field metadata.scenario_group_id \
+  --out-dir /tmp/fuzeai-batch-001-audit
+```
+
+For the next stage, use captured FuzeCLI executions to build result-interpretation and recovery examples. Keep those genuine traces distinct from synthetic tool-call planning records.
