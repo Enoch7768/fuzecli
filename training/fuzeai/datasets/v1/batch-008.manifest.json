@@ -49,7 +49,8 @@
     "protocol_errors": 0,
     "metadata_errors": 0,
     "duplicates_against_batches_001_to_007": 0,
-    "github_fetched_files": true
+    "github_fetched_files": true,
+    "prompt_style": "Natural task requests derived from tool capabilities; user prompts do not name the tool to call."
   },
   "registry_blob_sha": "9b419370f7180cc631edd5df49a941f0d733a8e4",
   "part_blobs": {
