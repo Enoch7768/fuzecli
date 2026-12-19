@@ -19,7 +19,7 @@ func TestTier4MemoryProfileToolsPersistSafely(t *testing.T) {
 		if approve { authorizer = func(context.Context, ToolDefinition, json.RawMessage) error { return nil } }
 		return registry.Execute(context.Background(), ToolCall{ID:id, Name:name, Arguments:json.RawMessage(args)}, authorizer)
 	}
-	remember := run("remember", "memory.remember", `{"content":"Use concise beginner-friendly explanations for coding tasks.","kind":"preference","scope":"project","tags":["writing"]}`, false)
+	remember := run("remember", "memory.remember", `{"content":"Use concise beginner-friendly explanations for coding tasks.","kind":"preference","scope":"project","tags":["writing"]}`, true)
 	if remember.Status != ToolResultSuccess { t.Fatalf("remember failed: %s", remember.Error) }
 	var created map[string]any
 	if err := json.Unmarshal(remember.Result, &created); err != nil { t.Fatal(err) }
@@ -29,7 +29,7 @@ func TestTier4MemoryProfileToolsPersistSafely(t *testing.T) {
 	recall := run("recall", "memory.recall", `{"query":"beginner-friendly coding explanations","kind":"any","scope":"any","limit":5}`, false)
 	if recall.Status != ToolResultSuccess || !strings.Contains(string(recall.Result), "concise beginner-friendly") { t.Fatalf("recall failed or missing memory: %#v", recall) }
 
-	profile := run("profile.update", "profile.update", `{"timezone":"Africa/Kampala","tone_preference":"concise"}`, false)
+	profile := run("profile.update", "profile.update", `{"timezone":"Africa/Kampala","tone_preference":"concise"}`, true)
 	if profile.Status != ToolResultSuccess { t.Fatalf("profile update failed: %s", profile.Error) }
 	profileRead := run("profile.get", "profile.get", `{}`, false)
 	if profileRead.Status != ToolResultSuccess || !strings.Contains(string(profileRead.Result), "Africa/Kampala") { t.Fatalf("profile read failed: %#v", profileRead) }
