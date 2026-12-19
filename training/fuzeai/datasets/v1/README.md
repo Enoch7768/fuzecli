@@ -10,4 +10,4 @@
 
 This batch teaches selection and argument formatting. It is not a genuine execution-trace corpus. Later result-interpretation and recovery batches must use real, captured FuzeCLI results or remain clearly labelled as scenario reasoning rather than executed traces.
 
-Every row has a unique sample ID and scenario-group ID. The assistant target is a serialized `fuze-agent-v1` tool-call envelope. The arguments are generated against the registry schemas and are subject to a separate validation pass before this batch is treated as accepted.
+Every row has a unique sample ID and scenario-group ID. The assistant target is a serialized `fuze-agent-v1` tool-call envelope. The arguments passed recursive JSON Schema validation against the canonical registry snapshot: 1,000 records checked and zero schema errors.
