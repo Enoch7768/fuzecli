@@ -115,3 +115,16 @@ See [batch-007.jsonl](batch-007.jsonl) and [batch-007.manifest.json](batch-007.m
 - Prompts use natural task requests rather than naming the tool to call. Validation after fetching both files from GitHub: 1,000 unique prompts and IDs, all 91 tools covered, zero schema/protocol/metadata errors, zero prompt duplicates against batches 001–007
 
 Files: [part 001](batch-008-part-001.jsonl), [part 002](batch-008-part-002.jsonl), [manifest](batch-008.manifest.json).
+
+
+## Batch 009 — recovery workflows and multi-step planning
+
+- Samples: 1,000 (`FZTC-08001` through `FZTC-09000`), stored in two JSONL parts
+- Tool coverage: all 91 registered tools
+- Browser: 400 examples across 50 failure scenarios and eight browser tools
+- Recovery planning: 600 examples linked into 75 eight-stage workflows covering reproduction, inspection, diagnostics, source tracing, safe change preparation, focused verification, original-failure retest and regression checks
+- Failure modes: permission errors, timeouts, stale targets, incomplete results, conflicting edits, test failures, outdated evidence and concurrent Git changes
+- No fake tool outputs or successful repair claims; examples are individual tool-call decisions linked by workflow metadata, not executable multi-message traces
+- Validation after GitHub readback: 1,000 unique prompts and IDs, all 91 tools covered, zero schema/protocol/metadata errors and zero duplicate prompts against batches 001–008
+
+Files: [part 001](batch-009-part-001.jsonl), [part 002](batch-009-part-002.jsonl), [manifest](batch-009.manifest.json).
