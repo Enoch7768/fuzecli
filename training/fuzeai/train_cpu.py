@@ -229,6 +229,17 @@ def main() -> int:
     optimizer = torch.optim.AdamW(model.parameters(), lr=args.learning_rate, weight_decay=args.weight_decay, betas=(0.9, 0.95), foreach=False)
     start_step = 0
     best_eval = math.inf
+    training_settings = {
+        "steps": args.steps,
+        "learning_rate": args.learning_rate,
+        "min_learning_rate": args.min_learning_rate,
+        "weight_decay": args.weight_decay,
+        "warmup_steps": args.warmup_steps,
+        "gradient_clip": args.gradient_clip,
+        "batch_size": args.batch_size,
+        "grad_accum": args.grad_accum,
+        "seed": args.seed,
+    }
 
     def lr_factor(step: int) -> float:
         if args.warmup_steps and step < args.warmup_steps:
@@ -248,6 +259,8 @@ def main() -> int:
             raise SystemExit("resume checkpoint data or tokenizer hash does not match current inputs")
         if checkpoint.get("validation_sha256") != validation_sha256:
             raise SystemExit("resume checkpoint validation split does not match current inputs")
+        if checkpoint.get("training_settings") != training_settings:
+            raise SystemExit("resume checkpoint training settings differ; resume with the original schedule and batch settings")
         model.load_state_dict(checkpoint["model"])
         optimizer.load_state_dict(checkpoint["optimizer"])
         scheduler.load_state_dict(checkpoint["scheduler"])
@@ -323,7 +336,7 @@ def main() -> int:
                     "step": step_number, "config": config.to_dict(), "model": model.state_dict(),
                     "optimizer": optimizer.state_dict(), "scheduler": scheduler.state_dict(),
                     "best_eval_loss": best_eval, "train_sha256": sha256(args.train),
-                    "validation_sha256": validation_sha256, "tokenizer_sha256": sha256(args.tokenizer), "torch_rng_state": torch.get_rng_state(),
+                    "validation_sha256": validation_sha256, "training_settings": training_settings, "tokenizer_sha256": sha256(args.tokenizer), "torch_rng_state": torch.get_rng_state(),
                     "numpy_rng_state": np_rng.bit_generator.state, "python_rng_state": random.getstate(),
                 })
 
