@@ -206,6 +206,11 @@ func toolRequiresApproval(name string, raw json.RawMessage) (bool, string) {
 		return action == "start" || action == "stop" || action == "restart", "managing a terminal process"
 	case "test.run":
 		return true, "running project tests"
+	case "verify.run":
+		// Verification can execute project-controlled formatters, linters,
+		// tests, builds, and type-checkers. A preview is handled by the
+		// dry_run guard above; real execution must be explicitly approved.
+		return true, "running project verification checks"
 	case "git.branch":
 		return action == "create" || action == "switch" || action == "delete", "changing local Git branches"
 	case "git.stash":
@@ -254,14 +259,17 @@ func toolRequiresApproval(name string, raw json.RawMessage) (bool, string) {
 	case "memory.update":
 		return true, "updating persistent memory"
 	case "memory.forget":
-		return args["dry_run"] != true, "deleting persistent memory"
+		// The schema defaults dry_run to true. Match that default here so a
+		// preview without an explicit dry_run field remains read-only.
+		return !boolArg(args, "dry_run", true), "deleting persistent memory"
 	case "profile.update":
 		return true, "updating the saved profile"
 	case "feedback.record":
 		return true, "saving persistent feedback"
 	case "profile.reset":
-		if args["dry_run"] != false { return false, "" }
-		return true, "erasing saved profile data"
+		// The schema defaults dry_run to true; only an explicit real reset
+		// should cross the approval boundary.
+		return !boolArg(args, "dry_run", true), "erasing saved profile data"
 	}
 	return false, ""
 }
