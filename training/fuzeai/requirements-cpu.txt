@@ -1,0 +1,4 @@
+# Install PyTorch from the official CPU wheel index for the current Python/OS.
+# Kaggle CPU images often already include PyTorch; do not reinstall it unnecessarily.
+numpy>=1.26
+tokenizers>=0.20
