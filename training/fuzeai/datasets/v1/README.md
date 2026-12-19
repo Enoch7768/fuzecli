@@ -112,6 +112,6 @@ See [batch-007.jsonl](batch-007.jsonl) and [batch-007.manifest.json](batch-007.m
 - Repair workflow: connect browser symptoms to source investigation, preview changes where supported, preserve unrelated work, and retest the original failure plus regressions
 - Design checks: both themes, responsive layout, keyboard focus and reduced motion
 - Tool contract limitations and symbolic target IDs are explicitly documented; no fabricated runtime results or successful fixes
-- Validation after fetching both files from GitHub: 1,000 unique prompts and IDs, all 91 tools covered, zero schema/protocol/metadata errors, zero prompt duplicates against batches 001–007
+- Prompts use natural task requests rather than naming the tool to call. Validation after fetching both files from GitHub: 1,000 unique prompts and IDs, all 91 tools covered, zero schema/protocol/metadata errors, zero prompt duplicates against batches 001–007
 
 Files: [part 001](batch-008-part-001.jsonl), [part 002](batch-008-part-002.jsonl), [manifest](batch-008.manifest.json).
