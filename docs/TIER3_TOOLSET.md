@@ -1,6 +1,6 @@
 # FuzeCLI Tier 3 toolset
 
-Tier 3 completes the planned image, browser, and deployment tools. The full registry now contains **69 tools**: the original 20, 25 Tier 1 tools, 12 Tier 2 tools, and 12 Tier 3 tools. The canonical strict schemas are in `internal/agent/fuzecli_tools.go`; dispatch is in `internal/agent/tool_runtime.go`; implementation is in `internal/agent/tier3_runtime.go`.
+Tier 3 completes the planned image, browser, and deployment tools. Tier 3 brings the cumulative registry to 69 tools before Tier 4. The current full registry contains **91 tools**; see [TIER4_TOOLSET.md](TIER4_TOOLSET.md) for the additional 22 tools and [TOOLS_REFERENCE.md](TOOLS_REFERENCE.md) for all 91 contracts. The canonical strict schemas are in `internal/agent/fuzecli_tools.go`; dispatch is in `internal/agent/tool_runtime.go`; implementation is in `internal/agent/tier3_runtime.go`.
 
 ## Image tools
 
