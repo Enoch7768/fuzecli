@@ -275,3 +275,17 @@ Files: [part 001](batch-018-part-001.jsonl), [part 002](batch-018-part-002.jsonl
 - Validation: GitHub readback audit passed across all five parts: 1,000 unique sample IDs/prompts, 11,000 unique tool-call IDs, 34-message trajectories, valid tool-result links, fixture provenance, target-ID continuity and patch sequencing; zero errors. Canonical Go schema validation and cross-batch duplicate audit remain pending.
 
 Files: [part 001](batch-019-part-001.jsonl), [part 002](batch-019-part-002.jsonl), [part 003](batch-019-part-003.jsonl), [part 004](batch-019-part-004.jsonl), [part 005](batch-019-part-005.jsonl), and [manifest](batch-019.manifest.json).
+
+
+## Batch 020 — safe Git integration under concurrent workspace changes
+
+- Samples: 1,000 (`FZTC-19001` through `FZTC-20000`), split into five 200-record JSONL parts
+- Tool calls: 10 per trajectory, 10,000 total; eight canonical tools used across the trajectories
+- Tools: `git.status`, `git.log`, `git.diff`, `workspace.read_file`, `workspace.search_code`, `git.stash`, `workspace.apply_edits`, and `verify.run`
+- Scenarios: clean worktree, user-owned changes, upstream movement, merge conflict, stale expected HEAD, and blocked operations
+- Learning focus: preserve staged/unstaged/untracked changes; inspect history and diffs before planning; trace the relevant source; inspect stashes without mutating them; preview exact edits; distinguish verification dry-runs from executed checks; stop on ambiguous ownership or conflicts; report only verified outcomes
+- Safety: all edit and verification calls are dry-run only; stash operation is list only. No commit, reset, merge, push, stash mutation, file write, or successful test is represented
+- Fixture policy: all tool responses carry `_training_fixture.synthetic=true` and `provenance=generated_fixture_not_runtime_output`; repository state, hashes, source excerpts and outcomes are synthetic fixtures, not real execution traces
+- Validation: 1,000 unique IDs/prompts and 10,000 unique tool-call IDs by generator construction; independent canonical Go schema validation, GitHub readback audit and corpus-wide duplicate audit against Batches 001–019 remain pending
+
+Files: [part 001](batch-020-part-001.jsonl), [part 002](batch-020-part-002.jsonl), [part 003](batch-020-part-003.jsonl), [part 004](batch-020-part-004.jsonl), [part 005](batch-020-part-005.jsonl), and [manifest](batch-020.manifest.json).
