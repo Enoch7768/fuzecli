@@ -39,9 +39,17 @@
     "protocol": "fuze-agent-v1",
     "tool_result_links_valid": true,
     "fixture_provenance_explicit": true,
-    "normalized_duplicate_audit": "pending",
-    "github_readback_verified": false,
-    "fresh_runtime_execution_validation": false
+    "normalized_duplicate_audit": "0 duplicates across Batches 012–015 (4,000 records); Batches 001–011 not included in this audit",
+    "github_readback_verified": true,
+    "fresh_runtime_execution_validation": false,
+    "unique_tool_call_ids": 3000,
+    "message_shape_errors": 0,
+    "tool_result_link_errors": 0,
+    "fixture_provenance_errors": 0,
+    "metadata_errors": 0,
+    "tools_covered": 91,
+    "stale_returned_identifier_mismatches": 0,
+    "branch_selection_audit": "Three tool calls per sample; second and third tool choices are selected from branch-state-specific maps. Stale-browser cases that receive a fresh fixture target reuse the exact returned fixture identifier."
   },
   "registry_blob_sha": "d84054a76e2c8982eb93c76d9c7049155db6540c"
 }
