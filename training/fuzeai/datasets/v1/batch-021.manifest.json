@@ -58,14 +58,16 @@
     "trajectory_length": 31,
     "tool_result_link_errors": 0,
     "fixture_provenance_errors": 0,
-    "argument_shape_checks": "Generated against inspected canonical argument contracts for the nine tools used; independent Go schema validator execution remains pending.",
+    "argument_shape_checks": "Checked required fields, enum values and relevant bounds for all 10,000 calls against the inspected canonical definitions for the nine tools used; zero detected argument-shape errors. The independent repository Go schema validator has not been executed.",
     "recursive_json_schema_checks": 0,
     "recursive_json_schema_errors": null,
-    "cross_batch_prompt_audit": "Pending readback comparison against Batches 001–020.",
-    "github_readback_verified": false,
+    "cross_batch_prompt_audit": "Compared against all 2,000 prompts in Batches 019 and 020: zero overlaps. Comparison against Batches 001–018 remains pending.",
+    "github_readback_verified": true,
     "fresh_runtime_execution_validation": false,
     "mutation_policy": "github.actions uses read-only list_runs/list_jobs/job_logs; github.pull_requests uses action=list; verify.run uses dry_run=true; context.checkpoint is represented as a synthetic tool call only. No source edits, PR mutation, workflow rerun, or test execution is represented.",
-    "truthfulness": "No real context retrieval, checkpoint persistence, repository inspection, GitHub workflow observation, PR review or test result is claimed."
+    "truthfulness": "No real context retrieval, checkpoint persistence, repository inspection, GitHub workflow observation, PR review or test result is claimed.",
+    "readback_audit": "Fetched all five JSONL parts back from GitHub; parsed 1,000 records; verified 1,000 unique sample IDs, 1,000 unique prompts, 10,000 unique tool-call IDs, 10,000 tool calls, 31-message trajectories, valid tool-result links, synthetic fixture provenance, read-only GitHub action/PR policy and verify.run dry_run=true. Zero errors.",
+    "argument_shape_errors": 0
   },
   "registry_blob_sha": "d84054a76e2c8982eb93c76d9c7049155db6540c",
   "review_status": "draft_pending_review"
