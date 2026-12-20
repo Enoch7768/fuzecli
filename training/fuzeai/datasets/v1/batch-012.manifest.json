@@ -42,9 +42,14 @@
     "unknown_tools": 0,
     "argument_source": "unchanged arguments reused from schema-validated Batch 011 records",
     "fresh_runtime_execution_validation": false,
-    "cross_batch_duplicate_prompts": "pending final normalized audit",
-    "github_readback_verified": false,
-    "tool_stage_mapping": "Tools are selected from stage-specific pools; inspect per-record tool_name and workflow_stage."
+    "cross_batch_duplicate_prompts": 0,
+    "github_readback_verified": true,
+    "tool_stage_mapping": "Tools are selected from stage-specific pools; inspect per-record tool_name and workflow_stage.",
+    "normalized_prompt_audit": "0 duplicates across Batches 001–012 (12,000 records) after GitHub readback",
+    "protocol_errors": 0,
+    "workflow_group_errors": 0,
+    "tool_name_mismatches": 0,
+    "argument_integrity": "all arguments match unchanged objects from schema-validated Batch 011 records"
   },
   "registry_blob_sha": "d84054a76e2c8982eb93c76d9c7049155db6540c"
 }
