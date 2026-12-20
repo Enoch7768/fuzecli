@@ -30,7 +30,7 @@
     "protocol": "fuze-agent-v1",
     "tool_call_ids_unique": true,
     "tool_names_known": true,
-    "all_tool_arguments_reused_from_batches_011_012": true,
+    "all_tool_arguments_reused_from_batches_011_012": false,
     "cross_batch_duplicate_prompts": "0 normalized duplicates against Batches 011 and 012; earlier corpus batches 001–010 not rechecked in this turn",
     "github_readback_verified": true,
     "fresh_runtime_execution_validation": false,
