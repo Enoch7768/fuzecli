@@ -169,3 +169,17 @@ Files: [part 001](batch-011-part-001.jsonl), [part 002](batch-011-part-002.jsonl
 - Argument construction: each Batch 012 argument object is reused unchanged from a Batch 011 record that passed the earlier recursive schema and known conditional-contract checks; Batch 012 did not claim a fresh runtime execution test
 
 Files: [part 001](batch-012-part-001.jsonl), [part 002](batch-012-part-002.jsonl), [manifest](batch-012.manifest.json).
+
+
+## Batch 013 — multi-message tool trajectories and result interpretation
+
+- Samples: 1,000 (`FZTC-12001` through `FZTC-13000`), split into two 500-record JSONL files
+- Trajectory structure: seven messages per sample — user request, first assistant tool call, first tool result, assistant decision, second assistant tool call, second tool result, and final assistant response
+- Tool calls: 2,000 total; all 91 canonical FuzeCLI tools represented across the trajectories
+- Result states: simulated success, partial result, unavailable capability, and error fixtures
+- Learning focus: read the first result before selecting a follow-up; preserve returned identifiers; adapt to incomplete/unavailable/error results; use safe previews and explicit approval boundaries; report only what the evidence supports
+- Fixture safety: every tool result is explicitly marked `_training_fixture.synthetic=true` and `provenance=generated_fixture_not_runtime_output`. These are generated fixtures, not captured tool outputs or real execution traces
+- Validation after GitHub readback: 1,000 unique IDs and prompts; 2,000 unique tool-call IDs; all 91 registry tools covered; 7-message structure and tool-result links valid; 2,000 recursive JSON Schema checks against the canonical registry snapshot with zero errors; zero normalized prompt duplicates against Batches 011–012
+- Execution: no real commands, browser actions, edits, tests, commits, deployments, payments, or memory operations were performed by these dataset fixtures
+
+Files: [part 001](batch-013-part-001.jsonl), [part 002](batch-013-part-002.jsonl), [manifest](batch-013.manifest.json).
