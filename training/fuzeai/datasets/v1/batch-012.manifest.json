@@ -38,12 +38,13 @@
   "validation": {
     "unique_ids": 1000,
     "unique_prompts": 1000,
-    "all_registered_tools_covered": true,
+    "all_registered_tools_covered": false,
     "unknown_tools": 0,
     "argument_source": "unchanged arguments reused from schema-validated Batch 011 records",
     "fresh_runtime_execution_validation": false,
-    "cross_batch_duplicate_prompts": "pending GitHub readback audit",
-    "github_readback_verified": false
+    "cross_batch_duplicate_prompts": "pending final normalized audit",
+    "github_readback_verified": false,
+    "tool_stage_mapping": "stage pools align inspection, evidence gathering, dependency analysis, action, verification and checkpointing; inspect exact per-record metadata before use"
   },
   "registry_blob_sha": "d84054a76e2c8982eb93c76d9c7049155db6540c"
 }
