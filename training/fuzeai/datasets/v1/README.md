@@ -153,6 +153,6 @@ Files: [part 001](batch-010-part-001.jsonl), [part 002](batch-010-part-002.jsonl
 - Browser safety: target IDs are symbolic placeholders; state-changing interactions remain subject to runtime approval
 - State safety: destructive or externally visible operations use preview/dry-run framing where supported; no real commit, install, migration, deployment, memory deletion, approval or successful repair is claimed
 - Supervision: synthetic single-tool-call selection and argument-construction records linked by workflow metadata, not genuine multi-message execution traces
-- Validation: 1,000 unique IDs and prompts within this batch; all 91 tools represented; recursive schema and known conditional-contract checks passed during generation. Cross-batch duplicate checking against batches 001–010 and GitHub readback validation remain pending.
+- Validation: 1,000 unique IDs and prompts within this batch; all 91 tools represented; recursive schema and known conditional-contract checks passed during generation. Exact prompt comparison against Batch 010 found zero duplicates; comparison against batches 001–009 remains pending. GitHub readback validation passed.
 
 Files: [part 001](batch-011-part-001.jsonl), [part 002](batch-011-part-002.jsonl), [manifest](batch-011.manifest.json).
