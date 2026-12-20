@@ -232,3 +232,18 @@ Files: [part 001](batch-015-part-001.jsonl), [part 002](batch-015-part-002.jsonl
 - Execution: no real commands, browser interactions, edits, tests, commits, deployments, payments, memory changes or external submissions were performed by these fixtures
 
 Files: [part 001](batch-016-part-001.jsonl), [part 002](batch-016-part-002.jsonl), [manifest](batch-016.manifest.json).
+
+
+## Batch 017 — adaptive debugging and evidence-led self-correction
+
+- Samples: 1,000 (`FZTC-16001` through `FZTC-17000`)
+- Tools used: 5 canonical tools (`debug.analyze`, `workspace.search_code`, `workspace.read_file`, `workspace.apply_patch`, `verify.run`); registry contains 91 tools
+- Trajectory: 5 tool calls and 16 messages per sample
+- Recovery cases: success, partial evidence, contradictory diagnosis, stale evidence, transient error and blocked mutation
+- Workflow: classify the error, search relevant code, inspect current source, prepare a minimal dry-run patch, then prepare independent test/build verification
+- Self-correction: revise a hypothesis when evidence conflicts; re-read stale source; do not repeat unsafe or non-idempotent operations blindly
+- Safety: patch is always dry-run; no file modification, test execution, browser action or deployment is claimed
+- Fixture provenance: all tool responses are generated synthetic fixtures, never captured runtime results
+- Validation: 1,000 unique IDs and prompts; 5,000 unique tool-call IDs; 5 canonical tools used. Fresh canonical JSON Schema validation and cross-batch duplicate audit are pending.
+
+See [batch-017-part-001.jsonl](batch-017-part-001.jsonl), [batch-017-part-002.jsonl](batch-017-part-002.jsonl), and [batch-017.manifest.json](batch-017.manifest.json).
