@@ -23,7 +23,7 @@ jobs:
           tmp="$(mktemp)"
           find "$dir" -maxdepth 1 -type f -name 'batch-*.jsonl' -print0 | sort -z | while IFS= read -r -d '' file; do
             cat "$file" >> "$tmp"
-            if [ -s "$tmp" ] && [ "$(tail -c1 "$tmp" | wc -l)" -eq 0 ]; then printf '\\n' >> "$tmp"; fi
+            if [ -s "$tmp" ] && [ "$(tail -c1 "$tmp" | wc -l)" -eq 0 ]; then printf '\n' >> "$tmp"; fi
           done
           python - "$tmp" "$out" <<'PY'
           import gzip, json, pathlib, sys
@@ -42,7 +42,7 @@ jobs:
                   while chunk := source.read(1024 * 1024):
                       target.write(chunk)
           print(f"Validated {count} records; raw={src.stat().st_size}; gzip={dst.stat().st_size}")
-          pathlib.Path("dataset-merge-count.txt").write_text(f"{count}\\n", encoding="utf-8")
+          pathlib.Path("dataset-merge-count.txt").write_text(f"{count}\n", encoding="utf-8")
           PY
           rm -f "$tmp"
       - name: Commit consolidated dataset
