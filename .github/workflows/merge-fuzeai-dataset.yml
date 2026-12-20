@@ -1,0 +1,85 @@
+name: Merge FuzeAI tool-call dataset
+
+on:
+  workflow_dispatch:
+  push:
+    branches:
+      - dataset/fuzeai-toolcalls-batch-001
+    paths:
+      - 'training/fuzeai/datasets/v1/*.jsonl'
+      - 'training/fuzeai/datasets/v1/**/*.jsonl'
+
+permissions:
+  contents: write
+
+jobs:
+  merge:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: dataset/fuzeai-toolcalls-batch-001
+          fetch-depth: 0
+      - name: Merge and validate all available JSONL batches
+        id: merge
+        shell: bash
+        run: |
+          python3 - <<'PY'
+          import json
+          from pathlib import Path
+
+          root = Path("training/fuzeai/datasets/v1")
+          output = root / "fuzeai_toolcalls_merged.jsonl"
+          inputs = sorted(
+              (p for p in root.rglob("*.jsonl") if p != output),
+              key=lambda p: [int(x) if x.isdigit() else x for x in __import__("re").split(r"(\d+)", str(p))]
+          )
+          total = 0
+          seen = set()
+          duplicate_ids = 0
+          with output.open("w", encoding="utf-8", newline="\n") as out:
+              for path in inputs:
+                  with path.open("r", encoding="utf-8") as src:
+                      for line_no, line in enumerate(src, 1):
+                          if not line.strip():
+                              continue
+                          record = json.loads(line)
+                          if not isinstance(record, dict):
+                              raise ValueError(f"{path}:{line_no}: JSONL record must be an object")
+                          out.write(json.dumps(record, ensure_ascii=False, separators=(",", ":")) + "\n")
+                          total += 1
+                          messages = record.get("messages", [])
+                          first = messages[0] if messages and isinstance(messages[0], dict) else {}
+                          content = first.get("content", "")
+                          import re
+                          match = re.search(r"Case\s+([A-Z0-9-]+)", content)
+                          if match:
+                              case_id = match.group(1)
+                              if case_id in seen:
+                                  duplicate_ids += 1
+                              seen.add(case_id)
+
+          # Re-read the final artifact to verify every line parses.
+          verified = 0
+          with output.open("r", encoding="utf-8") as f:
+              for line_no, line in enumerate(f, 1):
+                  json.loads(line)
+                  verified += 1
+          assert verified == total
+          print(f"INPUT_FILES={len(inputs)}")
+          print(f"TOTAL_RECORDS={total}")
+          print(f"UNIQUE_CASE_IDS={len(seen)}")
+          print(f"DUPLICATE_CASE_IDS={duplicate_ids}")
+          print(f"OUTPUT_BYTES={output.stat().st_size}")
+          PY
+      - name: Commit merged dataset
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add training/fuzeai/datasets/v1/fuzeai_toolcalls_merged.jsonl
+          if git diff --cached --quiet; then
+            echo "Merged dataset is already current."
+          else
+            git commit -m "data(fuzeai): merge all available tool-call batches"
+            git push origin HEAD:dataset/fuzeai-toolcalls-batch-001
+          fi
