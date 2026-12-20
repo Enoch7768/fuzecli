@@ -143,3 +143,16 @@ Files: [part 001](batch-009-part-001.jsonl), [part 002](batch-009-part-002.jsonl
 - These remain synthetic single-call supervision records linked by workflow metadata, not genuine multi-message execution traces; no tool results or successful repairs are fabricated
 
 Files: [part 001](batch-010-part-001.jsonl), [part 002](batch-010-part-002.jsonl), [manifest](batch-010.manifest.json).
+
+## Batch 011 — evidence-first tool use and safe continuation
+
+- Samples: 1,000 (`FZTC-10001` through `FZTC-11000`), stored in two 500-record JSONL parts
+- Tool coverage: all 91 canonical FuzeCLI tools from the registry snapshot
+- Focus: evidence-first selection under incomplete or stale state; safe continuation after failed prerequisites; approval-aware handling of mutating operations; strict argument construction and conditional tool requirements; preservation of unrelated workspace changes; expected-HEAD checks; privacy boundaries for memory/profile operations; honest verification and result reporting
+- Workflow metadata: 125 linked eight-stage scenario groups, from scope clarification through evidence gathering, safe action, verification/recovery and reporting
+- Browser safety: target IDs are symbolic placeholders; state-changing interactions remain subject to runtime approval
+- State safety: destructive or externally visible operations use preview/dry-run framing where supported; no real commit, install, migration, deployment, memory deletion, approval or successful repair is claimed
+- Supervision: synthetic single-tool-call selection and argument-construction records linked by workflow metadata, not genuine multi-message execution traces
+- Validation: 1,000 unique IDs and prompts within this batch; all 91 tools represented; recursive schema and known conditional-contract checks passed during generation. Cross-batch duplicate checking against batches 001–010 and GitHub readback validation remain pending.
+
+Files: [part 001](batch-011-part-001.jsonl), [part 002](batch-011-part-002.jsonl), [manifest](batch-011.manifest.json).
