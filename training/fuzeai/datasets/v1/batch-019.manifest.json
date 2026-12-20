@@ -1,0 +1,69 @@
+{
+  "dataset": "FuzeAI tool-call dataset",
+  "version": "v1",
+  "batch_id": "batch-019",
+  "sample_range": "FZTC-18001–FZTC-19000",
+  "sample_count": 1000,
+  "files": [
+    "batch-019-part-001.jsonl",
+    "batch-019-part-002.jsonl",
+    "batch-019-part-003.jsonl",
+    "batch-019-part-004.jsonl",
+    "batch-019-part-005.jsonl"
+  ],
+  "registered_tools": 91,
+  "tools_covered": 8,
+  "tool_names": [
+    "browser.console",
+    "browser.inspect",
+    "browser.open",
+    "debug.analyze",
+    "verify.run",
+    "workspace.apply_patch",
+    "workspace.read_file",
+    "workspace.search_code"
+  ],
+  "tool_calls_per_sample": 11,
+  "tool_calls_total": 11000,
+  "branch_states": {
+    "success": 167,
+    "partial": 167,
+    "patch_conflict": 167,
+    "test_failure": 167,
+    "regression": 166,
+    "blocked": 166
+  },
+  "focus": [
+    "browser symptom to source-code traceability",
+    "source search and surrounding-code inspection",
+    "console evidence and root-cause hypotheses",
+    "minimal exact patch previews",
+    "approval-scoped patch application",
+    "conflict-safe stopping and rereading",
+    "test/build verification and failure diagnosis",
+    "browser retest of original symptom",
+    "regression detection and truthful completion reporting"
+  ],
+  "supervision": "Synthetic browser-to-source debugging trajectories with generated tool-result fixtures; not real FuzeCLI, workspace, test-runner, build, or browser execution traces.",
+  "fixture_policy": "Every tool result is marked _training_fixture.synthetic=true and provenance=generated_fixture_not_runtime_output. All source paths, code snippets, browser observations, diagnostics and outcomes are illustrative fixtures.",
+  "validation": {
+    "unique_ids": 1000,
+    "unique_prompts": 1000,
+    "unique_tool_call_ids": 11000,
+    "tool_calls_total": 11000,
+    "tool_result_link_errors": 0,
+    "fixture_provenance_errors": 0,
+    "trajectory_length_errors": 0,
+    "target_id_continuity": "Pending independent GitHub readback audit.",
+    "patch_policy": "Dry-run preview precedes application. Patch-conflict and blocked branches do not apply changes.",
+    "verification_policy": "Synthetic only; test/build outcomes are not real execution evidence.",
+    "cross_batch_prompt_audit": "Pending; not compared against Batches 001–018.",
+    "recursive_json_schema_checks": 0,
+    "recursive_json_schema_errors": null,
+    "schema_validation": "Not independently executed against canonical Go validator.",
+    "github_readback_verified": false,
+    "fresh_runtime_execution_validation": false
+  },
+  "registry_blob_sha": "d84054a76e2c8982eb93c76d9c7049155db6540c",
+  "review_status": "draft_pending_review"
+}
