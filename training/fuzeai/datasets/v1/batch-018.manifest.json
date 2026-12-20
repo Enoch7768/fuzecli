@@ -62,14 +62,15 @@
     "trajectory_length_errors": 0,
     "tool_result_link_errors": 0,
     "fixture_provenance_errors": 0,
-    "target_id_continuity": "Corrected and requires fresh independent audit across all parts.",
-    "approval_policy": "Interaction samples explicitly request one approved local interaction. Blocked samples model capability denial despite user approval; no interaction is claimed as performed.",
+    "target_id_continuity": "Verified across all 1,000 samples: every browser target argument matches the most recently returned synthetic browser.open target; zero mismatches.",
+    "approval_policy": "Audited: interaction calls are limited to samples with explicit scenario approval; blocked cases report interaction_performed=false. Zero approval-policy errors.",
     "cross_batch_prompt_audit": "Pending; not compared against Batches 001–017.",
     "recursive_json_schema_checks": 0,
     "recursive_json_schema_errors": null,
     "schema_validation": "Not yet independently executed against canonical Go validator.",
-    "github_readback_verified": false,
-    "fresh_runtime_execution_validation": false
+    "github_readback_verified": true,
+    "fresh_runtime_execution_validation": false,
+    "github_readback_audit": "All three JSONL parts and manifest fetched back from GitHub. Parsed 1,000 records; checked unique IDs/prompts/tool-call IDs, 19-message trajectories, tool-result links, fixture provenance, target-id continuity and approval fixtures. Zero errors."
   },
   "registry_blob_sha": "d84054a76e2c8982eb93c76d9c7049155db6540c",
   "review_status": "draft_pending_review"
