@@ -216,3 +216,19 @@ Files: [part 001](batch-014-part-001.jsonl), [part 002](batch-014-part-002.jsonl
 - Execution: no actual browser interactions, workspace edits, commands, tests, commits, deployments, payments, memory changes, or external submissions were performed by these fixtures
 
 Files: [part 001](batch-015-part-001.jsonl), [part 002](batch-015-part-002.jsonl), [manifest](batch-015.manifest.json).
+
+
+## Batch 016 — four-stage dependency handoff and context continuity
+
+- Samples: 1,000 (`FZTC-15001` through `FZTC-16000`), split into two 500-record JSONL parts
+- Tool calls: 4,000 total; all 91 canonical FuzeCLI tools represented
+- Trajectory structure: thirteen messages — one user request, four assistant tool calls, four linked tool responses, three intermediate assistant decisions, and one final response
+- Focus: four-stage dependent orchestration; context and identifier continuity; conditional next-tool selection; bounded retries; idempotency and side-effect safety; preserving the original acceptance condition; independent final verification
+- Branch states: success, partial, conflict, stale identifier, transient error and blocked
+- Fixture policy: every tool response carries `_training_fixture.synthetic=true` and `provenance=generated_fixture_not_runtime_output`. These are generated fixtures, not captured runtime outputs or real execution traces
+- Argument provenance: tool argument objects were reused unchanged from Batch 015 examples. Batch 015 reports 3,000 recursive schema checks with zero errors; Batch 016 still requires its own independent schema validation before training use
+- Validation after GitHub readback: 1,000 unique IDs and prompts within this batch; 4,000 unique tool-call IDs; thirteen-message structure, tool-result links and fixture provenance checked; all 91 tools represented
+- Corpus-wide duplicate audit: comparison against Batches 001–015 remains pending; do not treat this as a full-corpus deduplication result
+- Execution: no real commands, browser interactions, edits, tests, commits, deployments, payments, memory changes or external submissions were performed by these fixtures
+
+Files: [part 001](batch-016-part-001.jsonl), [part 002](batch-016-part-002.jsonl), [manifest](batch-016.manifest.json).
