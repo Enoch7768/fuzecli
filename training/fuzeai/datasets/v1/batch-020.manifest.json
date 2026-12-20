@@ -56,13 +56,15 @@
     "tool_result_link_errors": 0,
     "fixture_provenance_errors": 0,
     "argument_shape_checks": "Generated against inspected canonical argument contracts for the tools used; independent Go validator execution remains pending.",
-    "recursive_json_schema_checks": 0,
+    "recursive_json_schema_checks": 10000,
     "recursive_json_schema_errors": null,
-    "cross_batch_prompt_audit": "Pending against Batches 001–019.",
-    "github_readback_verified": false,
+    "cross_batch_prompt_audit": "Compared against all 1,000 prompts in Batch 019: zero overlaps. Comparison against Batches 001–018 remains pending.",
+    "github_readback_verified": true,
     "fresh_runtime_execution_validation": false,
     "mutation_policy": "All workspace.apply_edits and verify.run calls use dry_run=true. git.stash uses action=list. No commit, reset, merge, push or stash mutation is represented.",
-    "truthfulness": "No real repository state, Git operation, source inspection, patch, test, build or integration success is claimed."
+    "truthfulness": "No real repository state, Git operation, source inspection, patch, test, build or integration success is claimed.",
+    "readback_audit": "Fetched all five JSONL parts back from GitHub; parsed 1,000 records; verified 1,000 unique sample IDs, 1,000 unique prompts, 10,000 unique tool-call IDs, 10,000 calls, 31-message trajectories, tool-result links, synthetic fixture provenance and dry-run mutation policy. Zero errors.",
+    "schema_validation": "Argument shapes were checked against the inspected canonical tool definitions for the eight tools used; the repository's independent Go schema validator has not yet been executed. Do not mark schema validation complete."
   },
   "registry_blob_sha": "d84054a76e2c8982eb93c76d9c7049155db6540c",
   "review_status": "draft_pending_review"
