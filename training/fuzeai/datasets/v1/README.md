@@ -289,3 +289,17 @@ Files: [part 001](batch-019-part-001.jsonl), [part 002](batch-019-part-002.jsonl
 - Validation: 1,000 unique IDs/prompts and 10,000 unique tool-call IDs by generator construction; GitHub readback audit passed: 1,000 records, unique IDs/prompts, 10,000 unique tool-call IDs, 31-message trajectories, fixture provenance and dry-run policy; zero errors. Prompt comparison against Batch 019 found zero overlaps. Independent canonical Go schema validation and duplicate audit against Batches 001–018 remain pending
 
 Files: [part 001](batch-020-part-001.jsonl), [part 002](batch-020-part-002.jsonl), [part 003](batch-020-part-003.jsonl), [part 004](batch-020-part-004.jsonl), [part 005](batch-020-part-005.jsonl), and [manifest](batch-020.manifest.json).
+
+
+## Batch 021 — long-horizon autonomous engineering and task continuity
+
+- Samples: 1,000 (`FZTC-20001` through `FZTC-21000`), split into five 200-record JSONL parts
+- Tool calls: 10 per trajectory, 10,000 total; nine canonical tools used
+- Tools: `context.get`, `context.checkpoint`, `project.health`, `workspace.tree`, `workspace.read_files`, `workspace.find_references`, `github.actions`, `github.pull_requests`, and `verify.run`
+- Scenarios: recoverable task, partial completion, unavailable history, stale checkpoint, dependency blocker, CI failure, scope drift, and session handoff
+- Learning focus: retrieve context without inventing history; validate checkpoints against current workspace; map multi-repository dependencies; track acceptance criteria; distinguish completed/pending work; inspect workflow/PR evidence; save bounded checkpoints without secrets; report only verified outcomes
+- Safety: GitHub Actions and PR tools are read-only; verification uses dry-run; no source edits, PR mutations, workflow reruns or test execution are represented
+- Fixture policy: all tool responses carry `_training_fixture.synthetic=true` and `provenance=generated_fixture_not_runtime_output`; all project, checkpoint, workflow and PR details are illustrative, not real execution traces
+- Validation: generator targets 1,000 unique prompts/IDs and 10,000 unique tool-call IDs; GitHub readback, cross-batch duplicate audit and independent canonical Go schema validation remain pending
+
+Files: [part 001](batch-021-part-001.jsonl), [part 002](batch-021-part-002.jsonl), [part 003](batch-021-part-003.jsonl), [part 004](batch-021-part-004.jsonl), [part 005](batch-021-part-005.jsonl), and [manifest](batch-021.manifest.json).
