@@ -185,3 +185,19 @@ Files: [part 001](batch-012-part-001.jsonl), [part 002](batch-012-part-002.jsonl
 Files: [part 001](batch-013-part-001.jsonl), [part 002](batch-013-part-002.jsonl), [manifest](batch-013.manifest.json).
 
 - Full normalized prompt audit after GitHub readback: 13,000 records across Batches 001–013, zero duplicates.
+
+
+## Batch 014 — recovery under unreliable tool conditions
+
+- Samples: 1,000 (`FZTC-13001` through `FZTC-14000`), split into two 500-record JSONL parts
+- Trajectory structure: seven messages per sample with two linked tool calls and two explicitly synthetic tool-result fixtures
+- Tool coverage: all 91 registered FuzeCLI tools; 2,000 tool calls total
+- Recovery cases: stale identifiers, conflicting evidence, interrupted workflows, transient errors, exhausted retry budgets, and partial results
+- Learning focus: discard expired identifiers; obtain fresh evidence; corroborate conflicts; reconstruct interrupted state; retry only when safe and within a bounded budget; stop when retries are exhausted; preserve unknowns and report unresolved work honestly
+- Safety: dry-run-only examples for mutating workspace, Git, package, documentation, database, container, and deployment operations; read-only GitHub listing calls; explicit user requests represented for memory/profile/feedback mutations; browser interaction examples use deliberately expired fixture targets
+- Fixture policy: tool responses carry `_training_fixture.synthetic=true` and `provenance=generated_fixture_not_runtime_output`. They are generated fixtures, not captured runtime results or real execution traces
+- Validation after GitHub readback: 1,000 unique IDs and prompts; 2,000 unique tool-call IDs; all 91 tools represented; seven-message structure and tool-result links valid; 2,000 recursive JSON Schema checks against the canonical registry snapshot with zero errors; zero normalized prompt duplicates within Batches 012–014
+- Corpus-wide duplicate audit: Batch 014 has not yet been compared against every prompt in Batches 001–011; do not treat the subset comparison as a full-corpus deduplication result
+- Execution: no actual browser actions, memory/profile changes, commands, edits, tests, commits, deployments, or external submissions were performed to create these fixtures
+
+Files: [part 001](batch-014-part-001.jsonl), [part 002](batch-014-part-002.jsonl), [manifest](batch-014.manifest.json).
