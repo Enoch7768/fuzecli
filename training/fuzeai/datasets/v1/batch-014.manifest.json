@@ -1,0 +1,60 @@
+{
+  "dataset": "FuzeAI tool-call dataset",
+  "version": "v1",
+  "batch_id": "batch-014",
+  "sample_range": "FZTC-13001–FZTC-14000",
+  "sample_count": 1000,
+  "files": [
+    "batch-014-part-001.jsonl",
+    "batch-014-part-002.jsonl"
+  ],
+  "registered_tools": 91,
+  "tools_covered": 91,
+  "tool_calls_per_sample": 2,
+  "tool_calls_total": 2000,
+  "messages_per_sample": 7,
+  "recovery_states": {
+    "stale_identifier": 167,
+    "conflicting_evidence": 167,
+    "interrupted_workflow": 167,
+    "transient_error": 167,
+    "retry_budget_exhausted": 166,
+    "partial_result": 166
+  },
+  "focus": [
+    "stale runtime identifiers and fresh target acquisition",
+    "conflicting evidence and independent read-only corroboration",
+    "interrupted workflow checkpoint reconstruction",
+    "transient error classification and safe retry conditions",
+    "bounded retry budgets and stop conditions",
+    "partial results and explicit unknowns",
+    "truthful unresolved final status"
+  ],
+  "supervision": "Synthetic multi-message trajectories with explicitly labelled generated tool-result fixtures. Fixtures are not captured runtime responses and do not represent real operations.",
+  "fixture_policy": "Every tool result is marked _training_fixture.synthetic=true and provenance=generated_fixture_not_runtime_output.",
+  "validation": {
+    "unique_ids": 1000,
+    "unique_prompts": 1000,
+    "recursive_json_schema_checks": 2000,
+    "recursive_json_schema_errors": 0,
+    "protocol": "fuze-agent-v1",
+    "tool_result_links_valid": true,
+    "fixture_provenance_explicit": true,
+    "cross_batch_normalized_duplicate_audit": "pending",
+    "github_readback_verified": true,
+    "fresh_runtime_execution_validation": false,
+    "unique_tool_call_ids": 2000,
+    "message_shape_errors": 0,
+    "tool_result_link_errors": 0,
+    "fixture_provenance_errors": 0,
+    "metadata_errors": 0,
+    "authorization_audit": {
+      "dry_run_mutations": "all 165 mutating tool calls in dry-run capable categories use dry_run=true",
+      "github_operations": "all 33 GitHub issue, pull request, and action calls are read-only listing/log retrieval",
+      "memory_profile_feedback": "all 44 memory/profile/feedback write examples contain explicit user authorization in the prompt",
+      "browser_interactions": "all 33 browser click/type/select examples target deliberately expired fixture identifiers"
+    },
+    "normalized_duplicate_audit": "0 duplicates within Batches 012–014; comparison against Batches 001–011 pending"
+  },
+  "registry_blob_sha": "d84054a76e2c8982eb93c76d9c7049155db6540c"
+}

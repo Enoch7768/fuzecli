@@ -1,0 +1,79 @@
+{
+  "dataset": "FuzeAI tool-call dataset",
+  "version": "v1",
+  "batch_id": "batch-010",
+  "sample_range": "FZTC-09001–FZTC-10000",
+  "sample_count": 1000,
+  "files": [
+    "batch-010-part-001.jsonl",
+    "batch-010-part-002.jsonl"
+  ],
+  "registered_tools": 91,
+  "tools_covered": 91,
+  "browser": {
+    "samples": 400,
+    "scenarios": 50,
+    "tools": [
+      "browser.open",
+      "browser.inspect",
+      "browser.console",
+      "browser.network",
+      "browser.screenshot",
+      "browser.click",
+      "browser.type",
+      "browser.select"
+    ],
+    "distribution": {
+      "browser.open": 50,
+      "browser.inspect": 50,
+      "browser.console": 50,
+      "browser.network": 50,
+      "browser.screenshot": 50,
+      "browser.click": 50,
+      "browser.type": 50,
+      "browser.select": 50
+    }
+  },
+  "autonomous_coding": {
+    "samples": 600,
+    "workflow_groups": 75,
+    "stages": 8,
+    "stage_order": "Each workflow group has an explicitly ordered eight-stage chain; resumed workflows may begin at a later stage, with metadata chain rotated to match."
+  },
+  "focus": [
+    "repository discovery and architecture understanding",
+    "environment and dependency inspection",
+    "debugging from actual errors and logs",
+    "source and call-graph tracing before refactoring",
+    "minimal patch preparation with dry-run previews",
+    "focused test, build, and static verification",
+    "retesting the original failure and browser-visible behavior",
+    "diff review, checkpointing, and honest completion reporting",
+    "permission and confirmation boundaries for package installs, migrations, deploys, memory/profile changes and Git commits"
+  ],
+  "supervision": "Synthetic single-tool-call selection and argument-construction records linked by workflow group and ordered stage metadata. These are not multi-message execution traces. No real tool outputs, source edits, browser observations, test results or successful fixes are claimed.",
+  "browser_contracts": [
+    "Browser target IDs shown in training prompts are symbolic; use the actual ID returned by browser.open at runtime.",
+    "browser.inspect provides bounded visible page and selected-element information, not arbitrary JavaScript execution.",
+    "browser.network provides resource timing only, not HTTP status or response bodies.",
+    "browser.click, browser.type and browser.select may change page state and require the runtime approval policy."
+  ],
+  "validation": {
+    "unique_prompts": 1000,
+    "unique_ids": 1000,
+    "all_registered_tools_covered": true,
+    "unknown_tools": 0,
+    "required_and_additional_property_errors": 0,
+    "basic_type_enum_and_bounds_errors": 0,
+    "protocol_errors": 0,
+    "metadata_errors": 0,
+    "workflow_chain_alignment_errors": 0,
+    "duplicates_against_batches_001_to_009": 0,
+    "github_readback_verified": true
+  },
+  "part_blobs": {
+    "part_001": "e42e6eb39aa286a3363f284aacab02ec6539a3a4",
+    "part_002": "b6d928d9ef63827d2d3db97acdccfbe97ba0d679"
+  },
+  "registry_blob_sha": "9b419370f7180cc631edd5df49a941f0d733a8e4"
+}

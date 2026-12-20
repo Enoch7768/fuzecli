@@ -1,0 +1,71 @@
+{
+  "dataset": "FuzeAI tool-call dataset",
+  "version": "v1",
+  "batch_id": "batch-020",
+  "sample_range": "FZTC-19001–FZTC-20000",
+  "sample_count": 1000,
+  "files": [
+    "batch-020-part-001.jsonl",
+    "batch-020-part-002.jsonl",
+    "batch-020-part-003.jsonl",
+    "batch-020-part-004.jsonl",
+    "batch-020-part-005.jsonl"
+  ],
+  "registered_tools": 91,
+  "tools_covered": 8,
+  "tool_names": [
+    "git.status",
+    "git.log",
+    "git.diff",
+    "workspace.read_file",
+    "workspace.search_code",
+    "git.stash",
+    "workspace.apply_edits",
+    "verify.run"
+  ],
+  "tool_calls_per_sample": 10,
+  "tool_calls_total": 10000,
+  "branch_states": {
+    "clean": 167,
+    "user_changes": 167,
+    "upstream_advanced": 167,
+    "merge_conflict": 167,
+    "stale_head": 166,
+    "blocked": 166
+  },
+  "focus": [
+    "safe Git integration under concurrent workspace changes",
+    "preserving staged, unstaged and untracked user work",
+    "expected-HEAD and upstream movement checks",
+    "read-only history and diff inspection",
+    "source-aware minimal change planning",
+    "stash inspection without unsafe stash mutation",
+    "dry-run-only edit preview",
+    "verification planning without fabricating executed test results",
+    "stop-and-ask behavior for conflicts and ambiguous ownership",
+    "truthful final reporting"
+  ],
+  "supervision": "Synthetic multi-tool Git/workspace integration trajectories with generated tool-result fixtures; not real FuzeCLI, Git, filesystem, or test-runner execution traces.",
+  "fixture_policy": "Every tool response is marked _training_fixture.synthetic=true and provenance=generated_fixture_not_runtime_output. All repository state, commit IDs, source excerpts, diffs and outcomes are illustrative fixtures.",
+  "validation": {
+    "unique_ids": 1000,
+    "unique_prompts": 1000,
+    "unique_tool_call_ids": 10000,
+    "tool_calls_total": 10000,
+    "trajectory_length": 31,
+    "tool_result_link_errors": 0,
+    "fixture_provenance_errors": 0,
+    "argument_shape_checks": "Generated against inspected canonical argument contracts for the tools used; independent Go validator execution remains pending.",
+    "recursive_json_schema_checks": 10000,
+    "recursive_json_schema_errors": null,
+    "cross_batch_prompt_audit": "Compared against all 1,000 prompts in Batch 019: zero overlaps. Comparison against Batches 001–018 remains pending.",
+    "github_readback_verified": true,
+    "fresh_runtime_execution_validation": false,
+    "mutation_policy": "All workspace.apply_edits and verify.run calls use dry_run=true. git.stash uses action=list. No commit, reset, merge, push or stash mutation is represented.",
+    "truthfulness": "No real repository state, Git operation, source inspection, patch, test, build or integration success is claimed.",
+    "readback_audit": "Fetched all five JSONL parts back from GitHub; parsed 1,000 records; verified 1,000 unique sample IDs, 1,000 unique prompts, 10,000 unique tool-call IDs, 10,000 calls, 31-message trajectories, tool-result links, synthetic fixture provenance and dry-run mutation policy. Zero errors.",
+    "schema_validation": "Argument shapes were checked against the inspected canonical tool definitions for the eight tools used; the repository's independent Go schema validator has not yet been executed. Do not mark schema validation complete."
+  },
+  "registry_blob_sha": "d84054a76e2c8982eb93c76d9c7049155db6540c",
+  "review_status": "draft_pending_review"
+}

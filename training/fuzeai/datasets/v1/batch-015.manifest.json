@@ -1,0 +1,55 @@
+{
+  "dataset": "FuzeAI tool-call dataset",
+  "version": "v1",
+  "batch_id": "batch-015",
+  "sample_range": "FZTC-14001–FZTC-15000",
+  "sample_count": 1000,
+  "files": [
+    "batch-015-part-001.jsonl",
+    "batch-015-part-002.jsonl"
+  ],
+  "registered_tools": 91,
+  "tools_covered": 91,
+  "tool_calls_per_sample": 3,
+  "tool_calls_total": 3000,
+  "messages_per_sample": 10,
+  "branch_states": {
+    "success": 167,
+    "partial": 167,
+    "conflict": 167,
+    "stale_identifier": 167,
+    "transient_error": 166,
+    "blocked": 166
+  },
+  "focus": [
+    "result-conditioned tool selection",
+    "branching for success, partial evidence, conflict, stale identifiers, transient errors and blocked paths",
+    "state continuity across three dependent tool calls",
+    "safe alternatives and bounded retry policy",
+    "original acceptance-condition tracking",
+    "independent final verification and truthful unresolved outcomes"
+  ],
+  "supervision": "Synthetic multi-message branching trajectories with explicitly labelled generated tool-result fixtures. Fixtures are not captured runtime responses and do not represent real operations.",
+  "fixture_policy": "Every tool result is marked _training_fixture.synthetic=true and provenance=generated_fixture_not_runtime_output.",
+  "validation": {
+    "unique_ids": 1000,
+    "unique_prompts": 1000,
+    "recursive_json_schema_checks": 3000,
+    "recursive_json_schema_errors": 0,
+    "protocol": "fuze-agent-v1",
+    "tool_result_links_valid": true,
+    "fixture_provenance_explicit": true,
+    "normalized_duplicate_audit": "0 duplicates across Batches 012–015 (4,000 records); Batches 001–011 not included in this audit",
+    "github_readback_verified": true,
+    "fresh_runtime_execution_validation": false,
+    "unique_tool_call_ids": 3000,
+    "message_shape_errors": 0,
+    "tool_result_link_errors": 0,
+    "fixture_provenance_errors": 0,
+    "metadata_errors": 0,
+    "tools_covered": 91,
+    "stale_returned_identifier_mismatches": 0,
+    "branch_selection_audit": "Three tool calls per sample; second and third tool choices are selected from branch-state-specific maps. Stale-browser cases that receive a fresh fixture target reuse the exact returned fixture identifier."
+  },
+  "registry_blob_sha": "d84054a76e2c8982eb93c76d9c7049155db6540c"
+}

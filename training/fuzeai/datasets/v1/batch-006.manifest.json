@@ -1,0 +1,88 @@
+{
+  "dataset": "FuzeAI tool-call dataset",
+  "version": "v1",
+  "batch_id": "batch-006",
+  "sample_range": "FZTC-05001–FZTC-06000",
+  "sample_count": 1000,
+  "registered_tools": 91,
+  "tools_covered": 91,
+  "headless_browser_samples": 400,
+  "browser_tool_distribution": {
+    "browser.open": 50,
+    "browser.inspect": 50,
+    "browser.console": 50,
+    "browser.network": 50,
+    "browser.screenshot": 50,
+    "browser.click": 50,
+    "browser.type": 50,
+    "browser.select": 50
+  },
+  "browser_failure_scenarios": 50,
+  "workflow_groups": 650,
+  "focus": [
+    "stale and closed browser target recovery",
+    "selector changes and detached elements",
+    "delayed hydration and loading states",
+    "console TypeErrors, warnings and blocked resources",
+    "resource timing limitations and empty timing buffers",
+    "screenshots and viewport-aware visual regression checks",
+    "SPA navigation, redirects, 404 and blank pages",
+    "keyboard focus, reduced motion and theme contrast",
+    "approval-aware click, type and select",
+    "minimal fixes followed by reload, regression checks and honest failure reporting"
+  ],
+  "supervision": "Synthetic tool selection and argument construction only. These examples contain no executed browser results and do not teach successful outcomes as if observed.",
+  "browser_constraints": [
+    "Use exact live target ID returned by browser.open; reopen stale or closed targets",
+    "browser.inspect is bounded to title, URL, ready state, visible text and optional selected element",
+    "browser.network exposes bounded resource timing, not response bodies or full DevTools network events",
+    "click, type, select require approval and may cause external actions",
+    "Symbolic target IDs must be replaced with actual preceding tool results"
+  ],
+  "self_correction_loop": [
+    "observe",
+    "reproduce",
+    "record evidence",
+    "form a falsifiable hypothesis",
+    "inspect relevant source",
+    "make a minimal justified fix",
+    "reload page",
+    "retest original failure",
+    "check regression surfaces",
+    "revise if failure remains"
+  ],
+  "personalization": [
+    "FuzeCLI and SmartStudyPro",
+    "preserve original branding",
+    "strong light and dark theme contrast",
+    "mobile and tablet layout",
+    "keyboard focus and reduced motion",
+    "avoid generic AI-generated visual styling",
+    "casual imperfect English prompt style"
+  ],
+  "design_reference_scope": [
+    "Emil Kowalski design engineering skills",
+    "Motion",
+    "Origin UI",
+    "daisyUI",
+    "Componentry.dev",
+    "Theatre.js",
+    "Threlte",
+    "Three.js",
+    "Spline",
+    "Impeccable",
+    "Taste Skill"
+  ],
+  "registry_blob_sha": "d84054a76e2c8982eb93c76d9c7049155db6540c",
+  "batch_blob_sha": "c9af6191a7ab6babe8c8bf19fcab0e59dcc06584",
+  "validation": {
+    "recursive_schema_errors": 0,
+    "protocol_errors": 0,
+    "duplicate_prompts_in_batch": 0,
+    "cross_batch_duplicate_prompts": 0,
+    "missing_ids": 0,
+    "unknown_tools": 0,
+    "metadata_mismatches": 0
+  },
+  "status": "validated"
+}

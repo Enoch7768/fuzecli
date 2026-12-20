@@ -243,5 +243,78 @@ class DatasetAuditTests(unittest.TestCase):
         self.assertIn("possible_secret:generic_assignment", flags[0])
 
 
+    def test_accepts_valid_fuze_agent_tool_call_target(self):
+        row = {
+            "messages": [
+                {"role": "user", "content": "Read the tool registry."},
+                {"role": "assistant", "content": json.dumps({
+                    "protocol_version": "fuze-agent-v1",
+                    "type": "tool_call",
+                    "tool_calls": [{
+                        "id": "call_test_001",
+                        "name": "workspace.read_file",
+                        "arguments": {"path": "internal/agent/tool_registry.go"},
+                    }],
+                })},
+            ],
+            "metadata": {},
+        }
+        result, report, rejected, _ = self.run_audit([row])
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertEqual(report["counts"]["schema_valid"], 1)
+        self.assertEqual(rejected, [])
+
+    def test_rejects_unknown_tool_and_invalid_schema_arguments(self):
+        unknown = {
+            "messages": [
+                {"role": "user", "content": "Run a made-up tool."},
+                {"role": "assistant", "content": json.dumps({
+                    "protocol_version": "fuze-agent-v1",
+                    "type": "tool_call",
+                    "tool_calls": [{"id": "call_unknown", "name": "workspace.magic", "arguments": {}}],
+                })},
+            ],
+            "metadata": {},
+        }
+        invalid = {
+            "messages": [
+                {"role": "user", "content": "Read a file."},
+                {"role": "assistant", "content": json.dumps({
+                    "protocol_version": "fuze-agent-v1",
+                    "type": "tool_call",
+                    "tool_calls": [{
+                        "id": "call_invalid",
+                        "name": "workspace.read_file",
+                        "arguments": {"path": "../secrets.txt", "unexpected": True},
+                    }],
+                })},
+            ],
+            "metadata": {},
+        }
+        result, report, rejected, _ = self.run_audit([unknown, invalid])
+        self.assertEqual(result.returncode, 1, result.stderr)
+        self.assertEqual(report["counts"]["schema_invalid"], 2)
+        self.assertIn("assistant_tool_call_0_unknown_tool", rejected[0])
+        self.assertIn("assistant_tool_call_0.arguments_unexpected_unexpected", rejected[1])
+
+    def test_rejects_duplicate_tool_call_ids(self):
+        row = {
+            "messages": [
+                {"role": "user", "content": "Read two files."},
+                {"role": "assistant", "content": json.dumps({
+                    "protocol_version": "fuze-agent-v1",
+                    "type": "tool_call",
+                    "tool_calls": [
+                        {"id": "same", "name": "workspace.read_file", "arguments": {"path": "README.md"}},
+                        {"id": "same", "name": "workspace.read_file", "arguments": {"path": "go.mod"}},
+                    ],
+                })},
+            ],
+            "metadata": {},
+        }
+        result, report, rejected, _ = self.run_audit([row])
+        self.assertEqual(result.returncode, 1, result.stderr)
+        self.assertIn("assistant_tool_call_1_duplicate_id", rejected[0])
+
 if __name__ == "__main__":
     unittest.main()

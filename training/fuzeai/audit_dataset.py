@@ -131,6 +131,106 @@ def validate_edit_files(files: Any) -> list[str]:
     return errors
 
 
+def load_tool_registry() -> dict[str, dict[str, Any]]:
+    registry_path = Path(__file__).with_name("datasets") / "v1" / "tool_registry_snapshot.json"
+    try:
+        payload = json.loads(registry_path.read_text(encoding="utf-8"))
+        return {
+            item["name"]: item["input_schema"]
+            for item in payload.get("tools", [])
+            if isinstance(item, dict) and isinstance(item.get("name"), str) and isinstance(item.get("input_schema"), dict)
+        }
+    except (OSError, json.JSONDecodeError):
+        return {}
+
+
+def validate_against_json_schema(value: Any, schema: dict[str, Any], path: str = "arguments") -> list[str]:
+    errors: list[str] = []
+    expected = schema.get("type")
+    type_ok = {
+        "object": isinstance(value, dict),
+        "array": isinstance(value, list),
+        "string": isinstance(value, str),
+        "integer": isinstance(value, int) and not isinstance(value, bool),
+        "number": isinstance(value, (int, float)) and not isinstance(value, bool),
+        "boolean": isinstance(value, bool),
+    }
+    if expected in type_ok and not type_ok[expected]:
+        return [f"{path}_expected_{expected}"]
+    if "enum" in schema and value not in schema["enum"]:
+        errors.append(f"{path}_not_in_enum")
+    if isinstance(value, str):
+        if len(value) < schema.get("minLength", 0):
+            errors.append(f"{path}_below_minLength")
+        if "maxLength" in schema and len(value) > schema["maxLength"]:
+            errors.append(f"{path}_above_maxLength")
+    if isinstance(value, (int, float)) and not isinstance(value, bool):
+        if "minimum" in schema and value < schema["minimum"]:
+            errors.append(f"{path}_below_minimum")
+        if "maximum" in schema and value > schema["maximum"]:
+            errors.append(f"{path}_above_maximum")
+    if isinstance(value, list):
+        if len(value) < schema.get("minItems", 0):
+            errors.append(f"{path}_below_minItems")
+        if "maxItems" in schema and len(value) > schema["maxItems"]:
+            errors.append(f"{path}_above_maxItems")
+        if schema.get("uniqueItems") and len({json.dumps(item, sort_keys=True) for item in value}) != len(value):
+            errors.append(f"{path}_items_not_unique")
+        item_schema = schema.get("items")
+        if isinstance(item_schema, dict):
+            for index, item in enumerate(value):
+                errors.extend(validate_against_json_schema(item, item_schema, f"{path}[{index}]"))
+    if isinstance(value, dict):
+        for key in schema.get("required", []):
+            if key not in value:
+                errors.append(f"{path}_missing_{key}")
+        properties = schema.get("properties", {})
+        if schema.get("additionalProperties") is False:
+            for key in value:
+                if key not in properties:
+                    errors.append(f"{path}_unexpected_{key}")
+        for key, item in value.items():
+            child_schema = properties.get(key)
+            if isinstance(child_schema, dict):
+                errors.extend(validate_against_json_schema(item, child_schema, f"{path}.{key}"))
+    return errors
+
+
+def validate_tool_call_target(target: dict[str, Any]) -> list[str]:
+    errors: list[str] = []
+    if target.get("protocol_version") != "fuze-agent-v1":
+        errors.append("assistant_tool_call_unsupported_protocol")
+    if target.get("type") != "tool_call":
+        errors.append("assistant_tool_call_invalid_type")
+    calls = target.get("tool_calls")
+    if not isinstance(calls, list) or not calls:
+        return errors + ["assistant_tool_call_missing_calls"]
+    registry = load_tool_registry()
+    if not registry:
+        errors.append("assistant_tool_call_registry_snapshot_unavailable")
+    seen_ids: set[str] = set()
+    for index, call in enumerate(calls):
+        prefix = f"assistant_tool_call_{index}"
+        if not isinstance(call, dict):
+            errors.append(f"{prefix}_not_object")
+            continue
+        call_id, name, arguments = call.get("id"), call.get("name"), call.get("arguments")
+        if not isinstance(call_id, str) or not call_id.strip():
+            errors.append(f"{prefix}_missing_id")
+        elif call_id in seen_ids:
+            errors.append(f"{prefix}_duplicate_id")
+        else:
+            seen_ids.add(call_id)
+        if not isinstance(name, str) or name not in registry:
+            errors.append(f"{prefix}_unknown_tool")
+            continue
+        if not isinstance(arguments, dict):
+            errors.append(f"{prefix}_arguments_not_object")
+            continue
+        errors.extend(validate_against_json_schema(arguments, registry[name], f"{prefix}.arguments"))
+    return errors
+
+
 def validate_structured_assistant_target(content: str) -> list[str]:
     candidate = content.strip()
     if candidate.startswith("```json"):
@@ -146,6 +246,9 @@ def validate_structured_assistant_target(content: str) -> list[str]:
         return ["assistant_target_invalid_json"]
     if not isinstance(target, dict):
         return ["assistant_target_not_object"]
+
+    if target.get("protocol_version") == "fuze-agent-v1" or target.get("type") == "tool_call":
+        return validate_tool_call_target(target)
 
     response_type = target.get("type")
     if response_type is None:

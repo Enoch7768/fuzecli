@@ -1,0 +1,83 @@
+{
+  "dataset": "FuzeAI tool-call dataset",
+  "version": "v1",
+  "batch_id": "batch-003",
+  "first_sample_id": "FZTC-02001",
+  "last_sample_id": "FZTC-03000",
+  "sample_count": 1000,
+  "unique_user_prompts": 1000,
+  "unique_tool_call_targets": 1000,
+  "registered_tool_count": 91,
+  "tools_covered": 91,
+  "per_tool_distribution": "10 or 11 samples per registered tool",
+  "scenario_groups": 364,
+  "protocol_version": "fuze-agent-v1",
+  "user_prompt_style": "casual imperfect English, misspellings, short fragments, direct requests and disconnected follow-up constraints, modeled on the user's actual prompt patterns",
+  "personalization": "FuzeCLI, SmartStudyPro and Musician's Notebook workflows; original brand preservation; strong light/dark contrast; rejection of generic AI aesthetics; careful accessibility and responsive behavior",
+  "design_supervision": "tool selection and argument construction for design research, code inspection, dependency compatibility checks, browser inspection and verification around Emil Kowalski design-engineering principles and named open-source UI/animation resources",
+  "design_references": [
+    {
+      "name": "Emil Kowalski design engineering skills",
+      "url": "https://github.com/emilkowalski/skills"
+    },
+    {
+      "name": "Motion documentation",
+      "url": "https://motion.dev/docs/react"
+    },
+    {
+      "name": "Motion accessibility documentation",
+      "url": "https://motion.dev/docs/react-accessibility"
+    },
+    {
+      "name": "Origin UI repository",
+      "url": "https://github.com/WTFoss/originui"
+    },
+    {
+      "name": "daisyUI",
+      "url": "https://daisyui.com/"
+    },
+    {
+      "name": "Componentry",
+      "url": "https://componentry.dev/"
+    },
+    {
+      "name": "Theatre.js",
+      "url": "https://www.theatrejs.com/"
+    },
+    {
+      "name": "Threlte",
+      "url": "https://threlte.xyz/"
+    },
+    {
+      "name": "Three.js",
+      "url": "https://threejs.org/"
+    },
+    {
+      "name": "Spline",
+      "url": "https://spline.design/"
+    }
+  ],
+  "design_rules": [
+    "contrast is a first-class requirement in both themes",
+    "preserve original product identity and existing colors",
+    "avoid generic purple/blue gradients, glow blobs, repetitive oversized cards and gratuitous glassmorphism",
+    "motion must have a purpose, be interruptible where appropriate, stay restrained and respect reduced-motion preferences",
+    "prefer compatible existing stack and inspect licenses before adding dependencies",
+    "do not copy library code or claim a library is installed merely because it was researched"
+  ],
+  "supervision": "synthetic_tool_selection_and_argument_construction_only",
+  "execution_results_included": false,
+  "registry_source": "internal/agent/fuzecli_tools.go",
+  "registry_source_blob_sha": "d84054a76e2c8982eb93c76d9c7049155db6540c",
+  "registry_snapshot_blob_sha": "9b419370f7180cc631edd5df49a941f0d733a8e4",
+  "batch_blob_sha": "43a80487febf985b1b76b27725eed25d9fcd8253",
+  "validation": {
+    "recursive_json_schema_errors": 0,
+    "protocol_errors": 0,
+    "duplicate_prompts_in_batch": 0,
+    "cross_batch_duplicate_prompts": 0,
+    "missing_ids": 0,
+    "tool_metadata_mismatches": 0
+  },
+  "status": "validated"
+}

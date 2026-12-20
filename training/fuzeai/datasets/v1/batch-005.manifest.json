@@ -1,0 +1,69 @@
+{
+  "dataset": "FuzeAI tool-call dataset",
+  "version": "v1",
+  "batch_id": "batch-005",
+  "sample_range": "FZTC-04001–FZTC-05000",
+  "sample_count": 1000,
+  "unique_prompts": 1000,
+  "registered_tools": 91,
+  "tools_covered": 91,
+  "headless_browser_samples": 200,
+  "browser_tool_distribution": {
+    "browser.open": 25,
+    "browser.inspect": 25,
+    "browser.console": 25,
+    "browser.network": 25,
+    "browser.screenshot": 25,
+    "browser.click": 25,
+    "browser.type": 25,
+    "browser.select": 25
+  },
+  "workflow_groups": 35,
+  "protocol_version": "fuze-agent-v1",
+  "focus": [
+    "Headless Chrome/Chromium through FUZECLI_BROWSER_CDP_URL",
+    "browser.open and actual returned target_id handling",
+    "DOM and visible-text inspection before interaction",
+    "console diagnostics and bounded resource timing",
+    "screenshots for visual regression evidence",
+    "approval-aware click, type and select actions",
+    "reproduce issue, distinguish observation from hypothesis, inspect source, minimal fix, reload, retest",
+    "self-review and honest failure reporting",
+    "SmartStudyPro original branding, light/dark contrast, mobile layout, keyboard focus and reduced motion"
+  ],
+  "browser_tool_limits": [
+    "browser.inspect exposes title, URL, ready state, visible text and an optional selected element; it is not a full arbitrary DOM or JavaScript evaluation interface",
+    "browser.network exposes bounded resource timing, not response bodies or complete DevTools network events",
+    "browser.click, browser.type and browser.select require approval and may trigger external actions",
+    "browser target IDs must come from a real browser.open result"
+  ],
+  "supervision": "Synthetic tool-selection and argument-construction examples only; linked workflow groups teach the order and intent of browser steps, not executed results.",
+  "execution_results_included": false,
+  "placeholder_policy": "Any <target_id_from_browser.open_result> or similar value is an explicit symbolic placeholder. Replace it with the exact live result; never send the placeholder as a real ID.",
+  "self_correction_policy": "Observe and reproduce first; record evidence; locate root cause; make a minimal justified change; reload; inspect again; verify both themes, narrow viewports and keyboard access; if still failing, collect new evidence and revise rather than claiming success.",
+  "design_references": [
+    "Emil Kowalski design engineering skills",
+    "Motion",
+    "Origin UI",
+    "daisyUI",
+    "Componentry.dev",
+    "Theatre.js",
+    "Threlte",
+    "Three.js",
+    "Spline",
+    "Impeccable",
+    "Taste Skill"
+  ],
+  "registry_blob_sha": "d84054a76e2c8982eb93c76d9c7049155db6540c",
+  "batch_blob_sha": "ee600e45180521463b2ed8973bfcfc802752a33b",
+  "validation": {
+    "recursive_schema_errors": 0,
+    "protocol_errors": 0,
+    "duplicate_prompts_in_batch": 0,
+    "cross_batch_duplicate_prompts": 0,
+    "missing_ids": 0,
+    "unknown_tools": 0,
+    "metadata_mismatches": 0
+  },
+  "status": "validated"
+}

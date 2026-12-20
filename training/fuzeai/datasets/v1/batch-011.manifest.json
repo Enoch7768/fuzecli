@@ -1,0 +1,61 @@
+{
+  "dataset": "FuzeAI tool-call dataset",
+  "version": "v1",
+  "batch_id": "batch-011",
+  "sample_range": "FZTC-10001–FZTC-11000",
+  "sample_count": 1000,
+  "files": [
+    "batch-011-part-001.jsonl",
+    "batch-011-part-002.jsonl"
+  ],
+  "registered_tools": 91,
+  "tools_covered": 91,
+  "focus": [
+    "evidence-first tool selection under incomplete or stale state",
+    "safe continuation after failed prerequisites without restarting",
+    "approval-aware handling of mutating operations",
+    "strict argument construction and conditional tool requirements",
+    "preserving unrelated workspace changes and checking expected HEAD",
+    "honest verification and result reporting",
+    "privacy boundaries for memory and profile operations",
+    "safe handling of browser target IDs and state-changing interactions"
+  ],
+  "workflow": {
+    "samples": 1000,
+    "groups": 125,
+    "stages": 8,
+    "stage_order": [
+      "clarify_scope_and_constraints",
+      "inspect_current_state",
+      "gather_primary_evidence",
+      "trace_dependencies_and_risks",
+      "choose_safe_next_action",
+      "preview_or_execute_authorized_step",
+      "verify_result_or_recover",
+      "summarize_evidence_and_next_step"
+    ]
+  },
+  "supervision": "Synthetic single-tool-call selection and argument-construction records linked by workflow group and ordered stage metadata. These are not multi-message execution traces. No real tool outputs, source edits, browser observations, test results, successful fixes, deployments, commits, or approvals are claimed.",
+  "validation": {
+    "unique_prompts": 1000,
+    "unique_ids": 1000,
+    "all_registered_tools_covered": true,
+    "unknown_tools": 0,
+    "recursive_schema_errors": 0,
+    "conditional_contract_errors": 0,
+    "protocol_errors": 0,
+    "metadata_errors": 0,
+    "workflow_chain_alignment_errors": 0,
+    "duplicates_against_batches_001_to_010": 0,
+    "github_readback_verified": true,
+    "duplicates_against_batch_010": 0,
+    "duplicates_against_batches_001_to_009": 0,
+    "normalized_prompt_audit": "0 duplicates across 11,000 records after GitHub readback",
+    "duplicates_across_batches_001_to_011": 0
+  },
+  "registry_blob_sha": "d84054a76e2c8982eb93c76d9c7049155db6540c",
+  "part_blobs": {
+    "part_001": "d36cb500642916554712754268fec4417f30f76d",
+    "part_002": "71cd2acdde03f91b224c333dfca3674798e47d2f"
+  }
+}

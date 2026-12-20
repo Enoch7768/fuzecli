@@ -1,0 +1,49 @@
+{
+  "dataset": "FuzeAI tool-call dataset",
+  "version": "v1",
+  "batch_id": "batch-013",
+  "sample_range": "FZTC-12001–FZTC-13000",
+  "sample_count": 1000,
+  "files": [
+    "batch-013-part-001.jsonl",
+    "batch-013-part-002.jsonl"
+  ],
+  "registered_tools": 91,
+  "first_call_tools_covered": 91,
+  "distinct_tools_in_trajectories": 91,
+  "tool_calls_per_sample": 2,
+  "tool_calls_total": 2000,
+  "messages_per_sample": 7,
+  "focus": [
+    "multi-message assistant/tool/assistant trajectories",
+    "reading a tool response before choosing a dependent follow-up",
+    "handling success, partial, unavailable and error result fixtures",
+    "using returned fixture identifiers only within the same trajectory",
+    "safe dry-run and test-only authorization boundaries",
+    "truthful final status and explicit unverified work"
+  ],
+  "supervision": "Synthetic multi-message trajectories with explicitly simulated tool-result fixtures. Tool outputs are generated training fixtures, not captured FuzeCLI execution results. No real workspace changes, browser observations, test runs, commits, deployments, payments, or memory operations are represented.",
+  "fixture_policy": "Every tool response contains _training_fixture.synthetic=true and provenance=generated_fixture_not_runtime_output. Models must not treat these as real-world observations.",
+  "validation": {
+    "unique_ids": 1000,
+    "unique_prompts": 1000,
+    "protocol": "fuze-agent-v1",
+    "tool_call_ids_unique": true,
+    "tool_names_known": true,
+    "all_tool_arguments_reused_from_batches_011_012": false,
+    "cross_batch_duplicate_prompts": "0 normalized duplicates across Batches 001–013 (13,000 records), verified after GitHub readback",
+    "github_readback_verified": true,
+    "fresh_runtime_execution_validation": false,
+    "unique_tool_call_ids": 2000,
+    "message_shape_errors": 0,
+    "tool_response_link_errors": 0,
+    "fixture_provenance_errors": 0,
+    "metadata_tool_name_errors": 0,
+    "argument_provenance": "Arguments were derived from prior batch examples, with fixture identifiers and safe dry_run substitutions where applicable; all 2,000 calls were independently revalidated against the canonical registry JSON Schemas.",
+    "recursive_json_schema_checks": 2000,
+    "recursive_json_schema_errors": 0,
+    "duplicates_against_batches_011_012": 0,
+    "duplicates_against_batches_001_012": 0
+  },
+  "registry_blob_sha": "d84054a76e2c8982eb93c76d9c7049155db6540c"
+}

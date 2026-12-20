@@ -46,7 +46,7 @@ A 600M-parameter model is an architecture target, not a promise that the availab
 - Keep the frozen coding evaluation set out of training.
 - Preserve language and task diversity: code completion, bug fixing, debugging, tests, refactoring, secure coding, API use, UI implementation, and technical explanations.
 - Prefer complete, verifiable solutions over shallow volume.
-- Use only genuine tool traces for tool-use learning. A trace must contain the actual registered tool name/schema, actual arguments, actual execution result, and subsequent model decision.
+- Separate tool-call planning from execution-trace learning. Synthetic, schema-validated examples may teach tool selection and argument construction, but must be labelled as synthetic and must not include invented execution results. Result interpretation, error recovery, and claims of successful execution must be trained from genuine captured FuzeCLI traces containing the actual registered tool call, actual runtime result/error, and subsequent model decision.
 - Never train the model to claim a test, build, command, or tool ran when no execution evidence exists.
 - Filter credentials and private material before training.
 
