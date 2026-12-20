@@ -47,7 +47,9 @@
     "metadata_errors": 0,
     "workflow_chain_alignment_errors": 0,
     "duplicates_against_batches_001_to_010": "pending full corpus check",
-    "github_readback_verified": true
+    "github_readback_verified": true,
+    "duplicates_against_batch_010": 0,
+    "duplicates_against_batches_001_to_009": "pending full corpus check"
   },
   "registry_blob_sha": "d84054a76e2c8982eb93c76d9c7049155db6540c",
   "part_blobs": {
