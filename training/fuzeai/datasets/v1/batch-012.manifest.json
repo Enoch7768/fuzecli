@@ -9,7 +9,7 @@
     "batch-012-part-002.jsonl"
   ],
   "registered_tools": 91,
-  "tools_covered": 68,
+  "tools_covered": 91,
   "focus": [
     "dependent tool selection across eight linked stages",
     "state handoff without inventing prior tool results",
@@ -38,7 +38,7 @@
   "validation": {
     "unique_ids": 1000,
     "unique_prompts": 1000,
-    "all_registered_tools_covered": false,
+    "all_registered_tools_covered": true,
     "unknown_tools": 0,
     "argument_source": "unchanged arguments reused from schema-validated Batch 011 records",
     "fresh_runtime_execution_validation": false,
