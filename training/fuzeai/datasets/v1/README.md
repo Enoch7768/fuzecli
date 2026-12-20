@@ -247,3 +247,17 @@ Files: [part 001](batch-016-part-001.jsonl), [part 002](batch-016-part-002.jsonl
 - Validation: 1,000 unique IDs and prompts; 5,000 unique tool-call IDs; 5 canonical tools used. Fresh canonical JSON Schema validation and cross-batch duplicate audit are pending.
 
 See [batch-017-part-001.jsonl](batch-017-part-001.jsonl), [batch-017-part-002.jsonl](batch-017-part-002.jsonl), and [batch-017.manifest.json](batch-017.manifest.json).
+
+
+## Batch 018 — headless browser recovery under changing conditions
+
+- Samples: 1,000 (`FZTC-17001` through `FZTC-18000`)
+- Browser tools covered: all 8 registered browser tools (`browser.open`, `browser.inspect`, `browser.console`, `browser.network`, `browser.screenshot`, `browser.click`, `browser.type`, `browser.select`)
+- Trajectory: 6 tool calls and 19 messages per sample
+- Scenarios: dynamic selectors, stale targets, JavaScript errors, navigation races, responsive overflow, authorized local interactions, and resource failures
+- Recovery: retain exact target IDs returned by open; refresh stale targets; inspect selectors before interacting; correlate console and bounded resource timing; verify the visible page again
+- Safety: click/type/select examples are explicitly approval-scoped; blocked fixtures model capability denial and do not claim an interaction occurred
+- Truthfulness: all tool results and target IDs are synthetic fixtures; no real browser session, screenshot, click, typing, selection, or network inspection is claimed
+- Validation: 1,000 sample IDs and prompts, 6,000 tool-call IDs, 8 browser tools covered. Independent canonical schema validation and cross-batch duplicate audit remain pending.
+
+Files: [part 001](batch-018-part-001.jsonl), [part 002](batch-018-part-002.jsonl), [part 003](batch-018-part-003.jsonl), and [manifest](batch-018.manifest.json).
