@@ -153,6 +153,19 @@ Files: [part 001](batch-010-part-001.jsonl), [part 002](batch-010-part-002.jsonl
 - Browser safety: target IDs are symbolic placeholders; state-changing interactions remain subject to runtime approval
 - State safety: destructive or externally visible operations use preview/dry-run framing where supported; no real commit, install, migration, deployment, memory deletion, approval or successful repair is claimed
 - Supervision: synthetic single-tool-call selection and argument-construction records linked by workflow metadata, not genuine multi-message execution traces
-- Validation: 1,000 unique IDs and prompts within this batch; all 91 tools represented; recursive schema and known conditional-contract checks passed during generation. Exact prompt comparison against Batch 010 found zero duplicates; comparison against batches 001–009 remains pending. GitHub readback validation passed.
+- Validation: 1,000 unique IDs and prompts within this batch; all 91 tools represented; recursive schema and known conditional-contract checks passed during generation. Normalized prompt comparison across Batches 001–011 found zero duplicates across all 11,000 records. GitHub readback validation passed.
 
 Files: [part 001](batch-011-part-001.jsonl), [part 002](batch-011-part-002.jsonl), [manifest](batch-011.manifest.json).
+
+
+## Batch 012 — dependent tool orchestration and state handoff
+
+- Samples: 1,000 (`FZTC-11001` through `FZTC-12000`), stored in two 500-record JSONL parts
+- Tool coverage: all 91 registered FuzeCLI tools
+- Workflow metadata: 125 linked groups with eight ordered stages: task decomposition, prerequisite inspection, primary evidence, dependency mapping, next-action selection, authorized action preparation, verification/recovery, and checkpoint/reporting
+- Focus: selecting tools based on workflow stage; recognizing missing, stale or conflicting evidence; respecting runtime identifiers and approval boundaries; preserving unrelated work; checking the result against the original task; reporting only verified progress
+- Supervision: synthetic single-tool-call selection and argument-construction examples linked by workflow metadata. These are not real multi-message execution traces and contain no fabricated tool results or successful repairs
+- Validation after GitHub readback: 1,000 unique IDs and prompts, all 91 tools represented, 125 groups with eight ordered stages, zero protocol/tool-name mismatches, and zero normalized prompt duplicates across Batches 001–012 (12,000 records)
+- Argument construction: each Batch 012 argument object is reused unchanged from a Batch 011 record that passed the earlier recursive schema and known conditional-contract checks; Batch 012 did not claim a fresh runtime execution test
+
+Files: [part 001](batch-012-part-001.jsonl), [part 002](batch-012-part-002.jsonl), [manifest](batch-012.manifest.json).
