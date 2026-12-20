@@ -261,3 +261,17 @@ See [batch-017-part-001.jsonl](batch-017-part-001.jsonl), [batch-017-part-002.js
 - Validation: GitHub readback audit passed across all three parts: 1,000 unique sample IDs and prompts, 6,000 unique tool-call IDs, 19-message trajectories, valid tool-result links, explicit fixture provenance, target-ID continuity and approval fixtures; zero errors. Independent canonical schema validation and cross-batch duplicate audit remain pending.
 
 Files: [part 001](batch-018-part-001.jsonl), [part 002](batch-018-part-002.jsonl), [part 003](batch-018-part-003.jsonl), and [manifest](batch-018.manifest.json).
+
+
+## Batch 019 — browser-to-source autonomous debugging
+
+- Samples: 1,000 (`FZTC-18001` through `FZTC-19000`)
+- Tool calls: 11 per trajectory, 11,000 total
+- Tools: `browser.open`, `browser.inspect`, `browser.console`, `workspace.search_code`, `workspace.read_file`, `debug.analyze`, `workspace.apply_patch`, and `verify.run`
+- Loop: reproduce browser symptom → inspect console → locate and read source → analyze root cause → preview exact minimal patch → apply only after clean preview and scoped user approval → run checks → reopen and retest original symptom
+- Failure branches: successful fix, partial evidence, patch conflict, failing tests, regression, and capability denial
+- Safety: conflicts and denied capabilities do not apply patches; no dependency additions or unrelated refactors are modelled
+- Truthfulness: all code, paths, browser observations, test/build outcomes and tool results are synthetic fixtures, not actual repository execution
+- Validation: 1,000 unique IDs/prompts and 11,000 unique tool-call IDs generated. Independent GitHub readback, canonical schema validation and cross-batch duplicate audit remain pending.
+
+Files: [part 001](batch-019-part-001.jsonl), [part 002](batch-019-part-002.jsonl), [part 003](batch-019-part-003.jsonl), [part 004](batch-019-part-004.jsonl), [part 005](batch-019-part-005.jsonl), and [manifest](batch-019.manifest.json).
