@@ -303,3 +303,17 @@ Files: [part 001](batch-020-part-001.jsonl), [part 002](batch-020-part-002.jsonl
 - Validation: fetched all five parts back from GitHub; 1,000 unique sample IDs/prompts, 10,000 unique tool-call IDs, 31-message trajectories, tool-result links, fixture provenance and safety policy checked with zero errors. Compared 2,000 prompts in Batches 019–020: zero overlaps. Duplicate comparison against Batches 001–018 and independent canonical Go schema validation remain pending.
 
 Files: [part 001](batch-021-part-001.jsonl), [part 002](batch-021-part-002.jsonl), [part 003](batch-021-part-003.jsonl), [part 004](batch-021-part-004.jsonl), [part 005](batch-021-part-005.jsonl), and [manifest](batch-021.manifest.json).
+
+
+## Batch 022 — autonomous debugging, root-cause discovery and self-correction
+
+- Samples: 1,000 (`FZTC-21001` through `FZTC-22000`), split into five 200-record JSONL parts
+- Tool calls: 10 per trajectory, 10,000 total; ten canonical tools used
+- Tools: `git.status`, `git.diff`, `test.list`, `workspace.read_file`, `debug.analyze`, `workspace.search_code`, `workspace.apply_patch`, `test.run`, and `verify.run`
+- Scenarios: reproducible and intermittent defects, not-reproduced failures, insufficient evidence, regressions, environment-specific failures, multiple causes, safe patch previews, patch conflicts and incomplete verification
+- Learning focus: reproduce before repair; distinguish symptom from root cause; trace callers and state; preserve user diffs; preview minimal patches; rerun the original failure and regression suite; distinguish dry-runs from executed tests; stop when evidence is insufficient
+- Safety: patch, test and verification calls use dry-run; inspection tools are read-only. No source edits or successful repairs are represented
+- Fixture policy: every tool response carries `_training_fixture.synthetic=true` and `provenance=generated_fixture_not_runtime_output`; all logs, source excerpts, diffs and test outcomes are synthetic examples, not real execution traces
+- Validation: generator targets 1,000 unique prompts/IDs and 10,000 unique tool-call IDs; GitHub readback, cross-batch duplicate audit and independent Go recursive schema validation remain pending
+
+Files: [part 001](batch-022-part-001.jsonl), [part 002](batch-022-part-002.jsonl), [part 003](batch-022-part-003.jsonl), [part 004](batch-022-part-004.jsonl), [part 005](batch-022-part-005.jsonl), and [manifest](batch-022.manifest.json).
