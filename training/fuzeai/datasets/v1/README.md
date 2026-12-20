@@ -317,3 +317,6 @@ Files: [part 001](batch-021-part-001.jsonl), [part 002](batch-021-part-002.jsonl
 - Validation: all five parts fetched back from GitHub; 1,000 unique sample IDs/prompts, 10,000 unique tool-call IDs, 31-message trajectories, tool-result links, synthetic fixture provenance, argument shapes and dry-run safety policy checked with zero errors. Compared against 3,000 prompts in Batches 019–021: zero overlaps. Duplicate comparison against Batches 001–018 and independent Go recursive schema validation remain pending.
 
 Files: [part 001](batch-022-part-001.jsonl), [part 002](batch-022-part-002.jsonl), [part 003](batch-022-part-003.jsonl), [part 004](batch-022-part-004.jsonl), [part 005](batch-022-part-005.jsonl), and [manifest](batch-022.manifest.json).
+
+
+<!-- Consolidated dataset workflow trigger: 2026-12-20 -->
