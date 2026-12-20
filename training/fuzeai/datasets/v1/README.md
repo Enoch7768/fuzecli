@@ -179,7 +179,9 @@ Files: [part 001](batch-012-part-001.jsonl), [part 002](batch-012-part-002.jsonl
 - Result states: simulated success, partial result, unavailable capability, and error fixtures
 - Learning focus: read the first result before selecting a follow-up; preserve returned identifiers; adapt to incomplete/unavailable/error results; use safe previews and explicit approval boundaries; report only what the evidence supports
 - Fixture safety: every tool result is explicitly marked `_training_fixture.synthetic=true` and `provenance=generated_fixture_not_runtime_output`. These are generated fixtures, not captured tool outputs or real execution traces
-- Validation after GitHub readback: 1,000 unique IDs and prompts; 2,000 unique tool-call IDs; all 91 registry tools covered; 7-message structure and tool-result links valid; 2,000 recursive JSON Schema checks against the canonical registry snapshot with zero errors; zero normalized prompt duplicates against Batches 011–012
+- Validation after GitHub readback: 1,000 unique IDs and prompts; 2,000 unique tool-call IDs; all 91 registry tools covered; 7-message structure and tool-result links valid; 2,000 recursive JSON Schema checks against the canonical registry snapshot with zero errors; zero normalized prompt duplicates across Batches 001–012
 - Execution: no real commands, browser actions, edits, tests, commits, deployments, payments, or memory operations were performed by these dataset fixtures
 
 Files: [part 001](batch-013-part-001.jsonl), [part 002](batch-013-part-002.jsonl), [manifest](batch-013.manifest.json).
+
+- Full normalized prompt audit after GitHub readback: 13,000 records across Batches 001–013, zero duplicates.
