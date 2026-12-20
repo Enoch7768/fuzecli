@@ -1,0 +1,76 @@
+{
+  "dataset": "FuzeAI tool-call dataset",
+  "version": "v1",
+  "batch_id": "batch-018",
+  "sample_range": "FZTC-17001–FZTC-18000",
+  "sample_count": 1000,
+  "files": [
+    "batch-018-part-001.jsonl",
+    "batch-018-part-002.jsonl",
+    "batch-018-part-003.jsonl"
+  ],
+  "registered_tools": 91,
+  "tools_covered": 8,
+  "tool_names": [
+    "browser.click",
+    "browser.console",
+    "browser.inspect",
+    "browser.network",
+    "browser.open",
+    "browser.screenshot",
+    "browser.select",
+    "browser.type"
+  ],
+  "tool_calls_per_sample": 6,
+  "tool_calls_total": 6000,
+  "messages_per_sample": 19,
+  "branch_states": {
+    "success": 167,
+    "partial": 167,
+    "stale_target": 167,
+    "selector_mismatch": 167,
+    "transient_error": 166,
+    "blocked": 166
+  },
+  "focus": [
+    "headless browser diagnosis under changing page state",
+    "fresh target-id recovery after stale sessions",
+    "dynamic selector inspection before interaction",
+    "console and bounded resource-timing interpretation",
+    "navigation race and page readiness checks",
+    "responsive layout and screenshot evidence",
+    "approval-gated click/type/select interactions",
+    "truthful reporting and no fabricated browser execution claims"
+  ],
+  "supervision": "Synthetic browser workflows with generated result fixtures. They are not captured Chrome/Chromium execution traces.",
+  "fixture_policy": "Every tool response is marked _training_fixture.synthetic=true and provenance=generated_fixture_not_runtime_output. Target identifiers are symbolic fixture IDs; no real browser operations occurred.",
+  "validation": {
+    "unique_ids": 1000,
+    "unique_prompts": 1000,
+    "unique_tool_call_ids": 6000,
+    "tool_calls_total": 6000,
+    "tool_names_used": [
+      "browser.click",
+      "browser.console",
+      "browser.inspect",
+      "browser.network",
+      "browser.open",
+      "browser.screenshot",
+      "browser.select",
+      "browser.type"
+    ],
+    "trajectory_length_errors": 0,
+    "tool_result_link_errors": 0,
+    "fixture_provenance_errors": 0,
+    "target_id_continuity": "Corrected and requires fresh independent audit across all parts.",
+    "approval_policy": "Interaction samples explicitly request one approved local interaction. Blocked samples model capability denial despite user approval; no interaction is claimed as performed.",
+    "cross_batch_prompt_audit": "Pending; not compared against Batches 001–017.",
+    "recursive_json_schema_checks": 0,
+    "recursive_json_schema_errors": null,
+    "schema_validation": "Not yet independently executed against canonical Go validator.",
+    "github_readback_verified": false,
+    "fresh_runtime_execution_validation": false
+  },
+  "registry_blob_sha": "d84054a76e2c8982eb93c76d9c7049155db6540c",
+  "review_status": "draft_pending_review"
+}
