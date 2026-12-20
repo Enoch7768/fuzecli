@@ -128,3 +128,18 @@ Files: [part 001](batch-008-part-001.jsonl), [part 002](batch-008-part-002.jsonl
 - Validation after GitHub readback: 1,000 unique prompts and IDs, all 91 tools covered, zero schema/protocol/metadata errors and zero duplicate prompts against batches 001–008
 
 Files: [part 001](batch-009-part-001.jsonl), [part 002](batch-009-part-002.jsonl), [manifest](batch-009.manifest.json).
+
+
+## Batch 010 — autonomous coding workflows
+
+- Samples: 1,000 (`FZTC-09001` through `FZTC-10000`), stored in two JSONL parts
+- Tool coverage: all 91 registered FuzeCLI tools
+- Browser: 400 samples across 50 scenarios, evenly distributed across the eight headless-browser tools
+- Autonomous coding: 600 samples across 75 linked eight-stage workflows covering repository discovery, environment inspection, diagnosis, source tracing, minimal change preparation, focused verification, original-failure retest and final review
+- Project scenarios include provider streaming, tool dispatch and schema validation, workspace safety, CLI resume, database migrations, package/build behavior, Git synchronization, deployment preflight, accessible UI and responsive browser regressions
+- State-changing operations are framed around explicit approval, dry-run previews or user requests; no deployment, destructive memory/profile action, commit or dependency install is claimed as executed
+- Browser target IDs are symbolic placeholders, not real session IDs
+- Validation after GitHub readback: 1,000 unique prompts and IDs, all 91 tools covered, zero schema/protocol/metadata/workflow-order errors and zero duplicate prompts against Batches 001–009
+- These remain synthetic single-call supervision records linked by workflow metadata, not genuine multi-message execution traces; no tool results or successful repairs are fabricated
+
+Files: [part 001](batch-010-part-001.jsonl), [part 002](batch-010-part-002.jsonl), [manifest](batch-010.manifest.json).
