@@ -1,0 +1,49 @@
+{
+  "dataset": "FuzeAI tool-call dataset",
+  "version": "v1",
+  "batch_id": "batch-012",
+  "sample_range": "FZTC-11001–FZTC-12000",
+  "sample_count": 1000,
+  "files": [
+    "batch-012-part-001.jsonl",
+    "batch-012-part-002.jsonl"
+  ],
+  "registered_tools": 91,
+  "tools_covered": 91,
+  "focus": [
+    "dependent tool selection across eight linked stages",
+    "state handoff without inventing prior tool results",
+    "detecting stale, missing, conflicting or partial evidence",
+    "choosing the next tool from current state and task prerequisites",
+    "approval-aware action preparation and safe recovery",
+    "preserving user changes and external side-effect boundaries",
+    "verifying outcomes against the original request",
+    "checkpointing verified work and explicit remaining tasks"
+  ],
+  "workflow": {
+    "groups": 125,
+    "stages": 8,
+    "stage_order": [
+      "decompose_task_and_constraints",
+      "inspect_prerequisites_and_state",
+      "collect_primary_evidence",
+      "map_dependencies_and_side_effects",
+      "select_next_action_from_evidence",
+      "perform_or_preview_authorized_action",
+      "verify_output_and_recover_if_needed",
+      "checkpoint_and_report_remaining_work"
+    ]
+  },
+  "supervision": "Synthetic single-tool-call selection and argument-construction records linked by workflow metadata. They are not genuine multi-message execution traces; no tool outputs, source edits, browser observations, test outcomes or successful repairs are fabricated.",
+  "validation": {
+    "unique_ids": 1000,
+    "unique_prompts": 1000,
+    "all_registered_tools_covered": true,
+    "unknown_tools": 0,
+    "argument_source": "unchanged arguments reused from schema-validated Batch 011 records",
+    "fresh_runtime_execution_validation": false,
+    "cross_batch_duplicate_prompts": "pending GitHub readback audit",
+    "github_readback_verified": false
+  },
+  "registry_blob_sha": "d84054a76e2c8982eb93c76d9c7049155db6540c"
+}
