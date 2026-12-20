@@ -272,6 +272,6 @@ Files: [part 001](batch-018-part-001.jsonl), [part 002](batch-018-part-002.jsonl
 - Failure branches: successful fix, partial evidence, patch conflict, failing tests, regression, and capability denial
 - Safety: conflicts and denied capabilities do not apply patches; no dependency additions or unrelated refactors are modelled
 - Truthfulness: all code, paths, browser observations, test/build outcomes and tool results are synthetic fixtures, not actual repository execution
-- Validation: 1,000 unique IDs/prompts and 11,000 unique tool-call IDs generated. Independent GitHub readback, canonical schema validation and cross-batch duplicate audit remain pending.
+- Validation: GitHub readback audit passed across all five parts: 1,000 unique sample IDs/prompts, 11,000 unique tool-call IDs, 34-message trajectories, valid tool-result links, fixture provenance, target-ID continuity and patch sequencing; zero errors. Canonical Go schema validation and cross-batch duplicate audit remain pending.
 
 Files: [part 001](batch-019-part-001.jsonl), [part 002](batch-019-part-002.jsonl), [part 003](batch-019-part-003.jsonl), [part 004](batch-019-part-004.jsonl), [part 005](batch-019-part-005.jsonl), and [manifest](batch-019.manifest.json).
