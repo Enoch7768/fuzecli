@@ -41,8 +41,20 @@
     "tool_result_links_valid": true,
     "fixture_provenance_explicit": true,
     "cross_batch_normalized_duplicate_audit": "pending",
-    "github_readback_verified": false,
-    "fresh_runtime_execution_validation": false
+    "github_readback_verified": true,
+    "fresh_runtime_execution_validation": false,
+    "unique_tool_call_ids": 2000,
+    "message_shape_errors": 0,
+    "tool_result_link_errors": 0,
+    "fixture_provenance_errors": 0,
+    "metadata_errors": 0,
+    "authorization_audit": {
+      "dry_run_mutations": "all 165 mutating tool calls in dry-run capable categories use dry_run=true",
+      "github_operations": "all 33 GitHub issue, pull request, and action calls are read-only listing/log retrieval",
+      "memory_profile_feedback": "all 44 memory/profile/feedback write examples contain explicit user authorization in the prompt",
+      "browser_interactions": "all 33 browser click/type/select examples target deliberately expired fixture identifiers"
+    },
+    "normalized_duplicate_audit": "0 duplicates within Batches 012–014; comparison against Batches 001–011 pending"
   },
   "registry_blob_sha": "d84054a76e2c8982eb93c76d9c7049155db6540c"
 }
