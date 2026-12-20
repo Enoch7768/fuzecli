@@ -61,15 +61,16 @@
     "trajectory_length": 31,
     "tool_result_link_errors": 0,
     "fixture_provenance_errors": 0,
-    "argument_shape_checks": "Generated against inspected canonical schemas for the ten tools used; independent Go recursive JSON Schema validation remains pending.",
-    "argument_shape_errors": null,
+    "argument_shape_checks": "Checked required fields, relevant enum values and bounds for all 10,000 calls against the inspected canonical definitions for the ten tools used; zero detected argument-shape errors. Independent repository Go recursive JSON Schema validation has not been executed.",
+    "argument_shape_errors": 0,
     "recursive_json_schema_checks": 0,
     "recursive_json_schema_errors": null,
-    "cross_batch_prompt_audit": "Pending GitHub readback comparison against Batches 001–021.",
-    "github_readback_verified": false,
+    "cross_batch_prompt_audit": "Compared all 1,000 prompts against Batches 019, 020 and 021 (3,000 prior samples): zero overlaps. Comparison against Batches 001–018 remains pending.",
+    "github_readback_verified": true,
     "fresh_runtime_execution_validation": false,
     "mutation_policy": "workspace.apply_patch uses dry_run=true; test.run uses dry_run=true; verify.run uses dry_run=true; git.status/git.diff/test.list/workspace.read_file/debug.analyze/workspace.search_code are used read-only. No file changes, test execution, build, commit or runtime fix is represented.",
-    "truthfulness": "No real bug reproduction, root-cause confirmation, source inspection, patch application, test result or successful repair is claimed."
+    "truthfulness": "No real bug reproduction, root-cause confirmation, source inspection, patch application, test result or successful repair is claimed.",
+    "readback_audit": "Fetched all five JSONL parts back from GitHub; parsed 1,000 records; verified 1,000 unique sample IDs, 1,000 unique prompts, 10,000 unique tool-call IDs, 10,000 calls, 31-message trajectories, valid tool-result links, synthetic fixture provenance, and dry_run=true for workspace.apply_patch, test.run and verify.run. Zero structural, argument-shape, link, provenance or mutation-policy errors."
   },
   "registry_blob_sha": "d84054a76e2c8982eb93c76d9c7049155db6540c",
   "review_status": "draft_pending_review"
