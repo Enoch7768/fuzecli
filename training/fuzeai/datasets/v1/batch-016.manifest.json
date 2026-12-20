@@ -1,0 +1,51 @@
+{
+  "dataset": "FuzeAI tool-call dataset",
+  "version": "v1",
+  "batch_id": "batch-016",
+  "sample_range": "FZTC-15001–FZTC-16000",
+  "sample_count": 1000,
+  "files": [
+    "batch-016-part-001.jsonl",
+    "batch-016-part-002.jsonl"
+  ],
+  "registered_tools": 91,
+  "tools_covered": 91,
+  "tool_calls_per_sample": 4,
+  "tool_calls_total": 4000,
+  "messages_per_sample": 13,
+  "branch_states": {
+    "success": 167,
+    "partial": 167,
+    "conflict": 167,
+    "stale_identifier": 167,
+    "transient_error": 166,
+    "blocked": 166
+  },
+  "focus": [
+    "four-stage dependent tool orchestration",
+    "context and identifier continuity across successive tool results",
+    "conditional next-tool selection from success, partial, conflict, stale identifier, transient error and blocked branches",
+    "bounded retries and side-effect idempotency",
+    "preserving the original acceptance condition through every stage",
+    "independent final verification and truthful unresolved outcomes"
+  ],
+  "supervision": "Synthetic four-call multi-message trajectories with generated tool-result fixtures. Fixtures are not captured runtime responses and do not represent real operations.",
+  "fixture_policy": "Every tool response is marked _training_fixture.synthetic=true and provenance=generated_fixture_not_runtime_output.",
+  "validation": {
+    "unique_ids": 1000,
+    "unique_prompts": 1000,
+    "unique_tool_call_ids": 4000,
+    "tool_calls_total": 4000,
+    "tools_covered": 91,
+    "trajectory_length_errors": 0,
+    "tool_result_link_errors": 0,
+    "fixture_provenance_errors": 0,
+    "cross_batch_prompt_audit": "Not yet compared against Batches 001–015; no corpus-wide deduplication claim.",
+    "recursive_json_schema_checks": 0,
+    "recursive_json_schema_errors": null,
+    "argument_provenance": "All four argument objects per sample were copied unchanged from Batch 015 calls, whose manifest reports 3,000 recursive schema checks with zero errors. Batch 016 requires a fresh independent schema validation before training use.",
+    "github_readback_verified": true,
+    "fresh_runtime_execution_validation": false
+  },
+  "registry_blob_sha": "d84054a76e2c8982eb93c76d9c7049155db6540c"
+}
