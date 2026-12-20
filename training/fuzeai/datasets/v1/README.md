@@ -258,6 +258,6 @@ See [batch-017-part-001.jsonl](batch-017-part-001.jsonl), [batch-017-part-002.js
 - Recovery: retain exact target IDs returned by open; refresh stale targets; inspect selectors before interacting; correlate console and bounded resource timing; verify the visible page again
 - Safety: click/type/select examples are explicitly approval-scoped; blocked fixtures model capability denial and do not claim an interaction occurred
 - Truthfulness: all tool results and target IDs are synthetic fixtures; no real browser session, screenshot, click, typing, selection, or network inspection is claimed
-- Validation: 1,000 sample IDs and prompts, 6,000 tool-call IDs, 8 browser tools covered. Independent canonical schema validation and cross-batch duplicate audit remain pending.
+- Validation: GitHub readback audit passed across all three parts: 1,000 unique sample IDs and prompts, 6,000 unique tool-call IDs, 19-message trajectories, valid tool-result links, explicit fixture provenance, target-ID continuity and approval fixtures; zero errors. Independent canonical schema validation and cross-batch duplicate audit remain pending.
 
 Files: [part 001](batch-018-part-001.jsonl), [part 002](batch-018-part-002.jsonl), [part 003](batch-018-part-003.jsonl), and [manifest](batch-018.manifest.json).
