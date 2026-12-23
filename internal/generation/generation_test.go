@@ -78,3 +78,49 @@ func TestApplyPreventsPartialChanges(t *testing.T) {
 		t.Fatalf("partial change was applied: %q", string(b))
 	}
 }
+
+ 
+func TestResolveRejectsSymlinkInAnyAncestor(t *testing.T) {
+	root := t.TempDir()
+	outside := t.TempDir()
+	if err := os.Mkdir(filepath.Join(outside, "nested"), 0755); err != nil {
+		t.Fatal(err)
+	}
+	link := filepath.Join(root, "linked")
+	if err := os.Symlink(outside, link); err != nil {
+		t.Skipf("symlink creation unavailable on this platform: %v", err)
+	}
+	for _, rel := range []string{
+		filepath.Join("linked", "existing.txt"),
+		filepath.Join("linked", "nested", "new.txt"),
+	} {
+		t.Run(rel, func(t *testing.T) {
+			if _, err := Resolve(root, rel); err == nil {
+				t.Fatalf("expected symlink ancestor to be rejected for %q", rel)
+			}
+		})
+	}
+}
+
+func TestApplyUsesExclusiveTemporaryFiles(t *testing.T) {
+	root := t.TempDir()
+	if _, err := Apply(root, Plan{Files: []FileChange{
+		{Path: "nested/new.txt", Content: "safe", Action: "create"},
+	}}); err != nil {
+		t.Fatal(err)
+	}
+	got, err := os.ReadFile(filepath.Join(root, "nested", "new.txt"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if string(got) != "safe" {
+		t.Fatalf("unexpected file contents: %q", got)
+	}
+	entries, err := os.ReadDir(filepath.Join(root, "nested"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(entries) != 1 || entries[0].Name() != "new.txt" {
+		t.Fatalf("unexpected staging artifacts remain: %#v", entries)
+	}
+}

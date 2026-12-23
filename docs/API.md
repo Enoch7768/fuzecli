@@ -114,6 +114,34 @@ Content-Type: application/json
 
 `files` contains workspace-relative UTF-8 text paths. Each attachment is limited to 64 KiB and the request body is capped.
 
+### Agent execution and run history
+
+Start a tool-enabled agent run:
+
+```http
+POST /v1/agent/run
+Content-Type: application/json
+```
+
+The response includes a `run_id`. Use it to inspect the persisted execution record:
+
+```http
+GET /v1/agent/runs
+GET /v1/agent/runs?id=RUN_ID
+```
+
+Cancel an active run:
+
+```http
+DELETE /v1/agent/runs?id=RUN_ID
+```
+
+Cancellation returns HTTP 202 when the cancellation signal is accepted. The run record subsequently reports `cancelled` after the agent loop exits. A completed, interrupted, or approval-waiting run cannot be cancelled.
+
+Run records contain provider/model identifiers, status, phase, bounded progress messages, step/tool-call counts, timestamps, and successfully changed workspace paths. They intentionally do not persist prompts, conversation messages, tool arguments, or raw tool results.
+
+After a process restart, runs that were still marked `running` are changed to `interrupted`. They are not automatically replayed. This prevents accidental duplicate tool side effects. Mid-run continuation and approval restoration are not currently supported.
+
 ### Read a file
 
 ```http

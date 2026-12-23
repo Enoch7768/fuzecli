@@ -12,6 +12,7 @@ import (
 
 type VerificationResult struct {
 	Passed  bool
+	Skipped bool
 	Output  string
 	Changed []string
 }
@@ -79,7 +80,7 @@ func (e Executor) Execute(plan generation.Plan, verify func() VerificationResult
 	if verify != nil {
 		result = runVerification(verify)
 		result.Changed = changed
-		if !result.Passed {
+		if !result.Passed && !result.Skipped {
 			rollbackErr := tx.Rollback()
 			if rollbackErr != nil {
 				return result, fmt.Errorf("verification failed: %s; rollback failed: %w", result.Output, rollbackErr)

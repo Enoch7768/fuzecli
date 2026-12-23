@@ -38,6 +38,18 @@ var hardBlockedPatterns = []string{
 	"secrets.json",
 	"secrets.yaml",
 	"secrets.yml",
+	"credentials",
+	".aws",
+	".aws/credentials",
+	".docker",
+	".docker/config.json",
+	".kube",
+	".kube/config",
+	".config/gcloud/application_default_credentials.json",
+	"service-account*.json",
+	"*-service-account*.json",
+	"*.tfstate",
+	"*.tfstate.backup",
 }
 
 func LoadIgnorePolicy(root string) (IgnorePolicy, error) {
@@ -77,13 +89,16 @@ func (p IgnorePolicy) Ignored(rel string) bool {
 	}
 
 	base := path.Base(rel)
-	for _, pattern := range p.hardBlocked {
-		if ignoreMatch(pattern, rel, base) {
-			return true
-		}
+	if matchesIgnorePatterns(p.hardBlocked, rel, base) || matchesIgnorePatterns(p.patterns, rel, base) {
+		return true
 	}
-	for _, pattern := range p.patterns {
-		if ignoreMatch(pattern, rel, base) {
+	// Direct file access must honor ignored parent directories too, not only
+	// directory walks that happen to prune those parents before visiting files.
+	parts := strings.Split(rel, "/")
+	for i := 1; i < len(parts); i++ {
+		ancestor := strings.Join(parts[:i], "/")
+		ancestorBase := path.Base(ancestor)
+		if matchesIgnorePatterns(p.hardBlocked, ancestor, ancestorBase) || matchesIgnorePatterns(p.patterns, ancestor, ancestorBase) {
 			return true
 		}
 	}
@@ -113,4 +128,12 @@ func ignoreMatch(pattern, rel, base string) bool {
 		return true
 	}
 	return strings.HasPrefix(rel, pattern+"/")
+}
+
+
+func matchesIgnorePatterns(patterns []string, rel, base string) bool {
+	for _, pattern := range patterns {
+		if ignoreMatch(pattern, rel, base) { return true }
+	}
+	return false
 }

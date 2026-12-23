@@ -1,6 +1,6 @@
 module github.com/Enoch7768/fuzecli
 
-go 1.25.0
+go 1.27.5
 
 require (
 	github.com/google/uuid v1.6.0

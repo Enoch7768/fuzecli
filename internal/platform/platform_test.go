@@ -4,6 +4,7 @@ import (
 	"context"
 	"os"
 	"path/filepath"
+	"strings"
 	"testing"
 	"time"
 )
@@ -87,6 +88,13 @@ func TestJobRunnerReturnsIndependentSnapshot(t *testing.T) {
 		t.Fatalf("start snapshot changed after return: %q", job.Status)
 	}
 	close(release)
+	deadline:=time.Now().Add(time.Second)
+	for time.Now().Before(deadline) {
+		finished,exists:=runner.Get(job.ID)
+		if exists && finished.Status==JobSucceeded { return }
+		time.Sleep(10*time.Millisecond)
+	}
+	t.Fatal("original worker did not finish after release")
 }
 
 func TestProof(t *testing.T) {
@@ -210,4 +218,80 @@ func TestRulesRejectSymlinksAndOversizedFiles(t *testing.T) {
 	if _, err := LoadRules(root); err == nil {
 		t.Fatal("LoadRules accepted a file larger than its configured limit")
 	}
+}
+
+
+func TestPersistentJobRunnerRestoresCompletedJobs(t *testing.T) {
+	root:=t.TempDir()
+	runner:=NewJobRunnerAt(root)
+	job,err:=runner.Start(context.Background(),"persist me",func(context.Context,func(string))(string,error){return "durable result",nil})
+	if err!=nil {t.Fatal(err)}
+	deadline:=time.Now().Add(time.Second)
+	for time.Now().Before(deadline) {
+		got,ok:=runner.Get(job.ID)
+		if ok && got.Status==JobSucceeded {
+			reopened:=NewJobRunnerAt(root)
+			restored,exists:=reopened.Get(job.ID)
+			if !exists || restored.Status!=JobSucceeded || restored.Result!="durable result" {t.Fatalf("job did not survive restart: %+v",restored)}
+			return
+		}
+		time.Sleep(10*time.Millisecond)
+	}
+	t.Fatal("persistent job did not finish")
+}
+
+func TestPersistentJobRunnerMarksInterruptedJobs(t *testing.T) {
+	root:=t.TempDir()
+	runner:=NewJobRunnerAt(root)
+	started:=make(chan struct{})
+	release:=make(chan struct{})
+	job,err:=runner.Start(context.Background(),"interrupted",func(context.Context,func(string))(string,error){close(started);<-release;return "should not be replayed",nil})
+	if err!=nil {t.Fatal(err)}
+	<-started
+	reopened:=NewJobRunnerAt(root)
+	restored,ok:=reopened.Get(job.ID)
+	if !ok || restored.Status!=JobInterrupted || !strings.Contains(restored.Error,"not automatically replayed") {t.Fatalf("interrupted job was not clearly marked: %+v",restored)}
+	close(release)
+	deadline:=time.Now().Add(time.Second)
+	for time.Now().Before(deadline) {
+		finished,exists:=runner.Get(job.ID)
+		if exists && finished.Status==JobSucceeded { return }
+		time.Sleep(10*time.Millisecond)
+	}
+	t.Fatal("original worker did not finish after release")
+}
+
+func TestPersistentJobRunnerRejectsSymlinkedState(t *testing.T) {
+	root:=t.TempDir()
+	private:=filepath.Join(t.TempDir(),"jobs.json")
+	if err:=os.WriteFile(private,[]byte("[]"),0600);err!=nil {t.Fatal(err)}
+	dir:=filepath.Join(root,".aicli")
+	if err:=os.MkdirAll(dir,0700);err!=nil {t.Fatal(err)}
+	if err:=os.Symlink(private,filepath.Join(dir,"jobs.json"));err!=nil {t.Skipf("symlink creation unavailable: %v",err)}
+	runner:=NewJobRunnerAt(root)
+	if _,err:=runner.Start(context.Background(),"should fail",func(context.Context,func(string))(string,error){return "",nil});err==nil {t.Fatal("expected symlinked job state to be rejected")}
+}
+
+
+func TestJobRunnerCanCancelRunningWork(t *testing.T) {
+	runner:=NewJobRunner()
+	started:=make(chan struct{})
+	job,err:=runner.Start(context.Background(),"cancel me",func(ctx context.Context,_ func(string))(string,error){
+		close(started)
+		<-ctx.Done()
+		return "",ctx.Err()
+	})
+	if err!=nil {t.Fatal(err)}
+	<-started
+	if !runner.Cancel(job.ID) {t.Fatal("running job was not cancellable")}
+	deadline:=time.Now().Add(time.Second)
+	for time.Now().Before(deadline) {
+		got,ok:=runner.Get(job.ID)
+		if ok && got.Status==JobCancelled {
+			if runner.Cancel(job.ID) {t.Fatal("completed cancellation was accepted twice")}
+			return
+		}
+		time.Sleep(10*time.Millisecond)
+	}
+	t.Fatal("cancelled job did not reach the cancelled state")
 }

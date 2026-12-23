@@ -17,6 +17,7 @@ import (
 type Result struct {
 	Tool        string
 	Passed      bool
+	Skipped     bool
 	Output      string
 	Diagnostics []diagnostics.Diagnostic
 }
@@ -38,7 +39,7 @@ func Detect(root string, touched []string) (Result, error) {
 	case has("requirements.txt") || has("pyproject.toml"):
 		return lintPython(root, touched)
 	default:
-		return Result{Tool: "none", Passed: true, Output: "No supported toolchain detected; verification skipped."}, nil
+		return Result{Tool: "none", Skipped: true, Output: "Verification skipped: no supported toolchain was detected."}, nil
 	}
 }
 
@@ -54,7 +55,7 @@ func verifyNode(root string, has func(string) bool) (Result, error) {
 
 	manager := detectNodeManager(root, manifest.PackageManager, has)
 	if manager == "" {
-		return Result{Tool: "node", Passed: true, Output: "Node project detected; no supported lockfile was found, so package scripts were not executed."}, nil
+		return Result{Tool: "node", Skipped: true, Output: "Verification skipped: no supported Node lockfile was found, so package scripts were not executed."}, nil
 	}
 
 	if strings.TrimSpace(manifest.Scripts["test"]) != "" {
@@ -65,7 +66,7 @@ func verifyNode(root string, has func(string) bool) (Result, error) {
 		name, args := nodeManagerCommand(manager, "typecheck")
 		return run(root, name, args...)
 	}
-	return Result{Tool: manager, Passed: true, Output: "Node project detected; package.json defines no test or typecheck script to run."}, nil
+	return Result{Tool: manager, Skipped: true, Output: "Verification skipped: package.json defines no test or typecheck script to run."}, nil
 }
 
 func detectNodeManager(root, declared string, has func(string) bool) string {
@@ -161,36 +162,42 @@ func run(root string, name string, args ...string) (Result, error) {
 }
 
 func lintPHP(root string, touched []string) (Result, error) {
+	runCount := 0
 	for _, rel := range touched {
 		if filepath.Ext(rel) != ".php" {
 			continue
 		}
-		r, _ := run(root, "php", "-l", filepath.FromSlash(rel))
+		runCount++
+		r, err := run(root, "php", "-l", filepath.FromSlash(rel))
+		if err != nil { return Result{}, err }
 		if !r.Passed {
 			return r, nil
 		}
 	}
+	if runCount == 0 { return Result{Tool: "php -l", Skipped: true, Output: "Verification skipped: no touched PHP files were available for syntax checking."}, nil }
 	return Result{Tool: "php -l", Passed: true, Output: "PHP syntax checks passed for touched PHP files."}, nil
 }
 
 func lintPython(root string, touched []string) (Result, error) {
+	runCount := 0
 	for _, rel := range touched {
 		if filepath.Ext(rel) != ".py" {
 			continue
 		}
-		r, _ := run(root, "python", "-m", "py_compile", filepath.FromSlash(rel))
+		runCount++
+		r, err := run(root, "python", "-m", "py_compile", filepath.FromSlash(rel))
+		if err != nil { return Result{}, err }
 		if !r.Passed {
 			return r, nil
 		}
 	}
+	if runCount == 0 { return Result{Tool: "python -m py_compile", Skipped: true, Output: "Verification skipped: no touched Python files were available for compilation."}, nil }
 	return Result{Tool: "python -m py_compile", Passed: true, Output: "Python compilation checks passed for touched Python files."}, nil
 }
 
 func Format(r Result) string {
 	status := "PASS"
-	if !r.Passed {
-		status = "FAIL"
-	}
+	if r.Skipped { status = "SKIPPED" } else if !r.Passed { status = "FAIL" }
 	text := fmt.Sprintf("[%s] %s\n%s", status, r.Tool, r.Output)
 	if len(r.Diagnostics) > 0 {
 		text += "\n" + diagnostics.Summary(r.Diagnostics)

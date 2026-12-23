@@ -1,6 +1,7 @@
 package api
 
 import (
+	"context"
 	"crypto/rand"
 	"encoding/hex"
 	"encoding/json"
@@ -19,6 +20,8 @@ import (
 
 	"github.com/Enoch7768/fuzecli/internal/generation"
 	"github.com/Enoch7768/fuzecli/internal/platform"
+	"github.com/Enoch7768/fuzecli/internal/workspace"
+	"github.com/Enoch7768/fuzecli/internal/transaction"
 )
 
 type Server struct {
@@ -35,6 +38,10 @@ type Server struct {
 	githubAuthRunning bool
 	githubAuthMessage string
 	githubAuthError   string
+	agentRunsMu sync.Mutex
+	agentRunCancels map[string]context.CancelFunc
+	agentRunStoreMu sync.Mutex
+	fallbackAgentRunStore *platform.AgentRunStore
 }
 
 func NewServer(service *Service, token string) *Server {
@@ -49,7 +56,37 @@ func NewServer(service *Service, token string) *Server {
 		roots: []string{service.Root()},
 		limiter: newRequestLimiter(),
 		chatSlots: make(chan struct{}, 4),
+		agentRunCancels: make(map[string]context.CancelFunc),
 	}
+}
+
+
+// agentRunStore returns one process-wide fallback store when the platform did
+// not provide its shared instance. Constructing a store per request would let
+// concurrent requests overwrite each other's journals and could mark another
+// in-process run as interrupted while loading the same file.
+func (s *Server) getAgentRunStore() *platform.AgentRunStore {
+	if s == nil || s.service == nil || s.service.App == nil || s.service.App.Store == nil {
+		return nil
+	}
+	if s.service.App.Platform != nil && s.service.App.Platform.AgentRuns != nil {
+		return s.service.App.Platform.AgentRuns
+	}
+	s.agentRunStoreMu.Lock()
+	defer s.agentRunStoreMu.Unlock()
+	if s.fallbackAgentRunStore == nil {
+		s.fallbackAgentRunStore = platform.NewAgentRunStore(s.service.App.Store.Root)
+	}
+	return s.fallbackAgentRunStore
+}
+
+
+func (s *Server) finishAgentRun(store *platform.AgentRunStore, id string, status platform.AgentRunStatus, steps, calls int, files []string) error {
+	s.agentRunsMu.Lock()
+	defer s.agentRunsMu.Unlock()
+	err := store.Finish(id, status, steps, calls, files)
+	delete(s.agentRunCancels, id)
+	return err
 }
 
 func (s *Server) Handler() http.Handler {
@@ -65,6 +102,7 @@ func (s *Server) Handler() http.Handler {
 	mux.HandleFunc("/v1/memory/refresh", s.memoryRefresh)
 	mux.Handle("/v1/chat", s.withChatSlot(http.HandlerFunc(s.chat)))
 	mux.Handle("/v1/agent/run", s.withChatSlot(http.HandlerFunc(s.agentRun)))
+	mux.HandleFunc("/v1/agent/runs", s.agentRuns)
 	mux.HandleFunc("/v1/events", s.events)
 	mux.HandleFunc("/v1/file", s.file)
 	mux.HandleFunc("/v1/upload", s.upload)
@@ -90,7 +128,7 @@ func (s *Server) Handler() http.Handler {
 	mux.HandleFunc("/v1/browser/inspect", s.browserInspect)
 	mux.HandleFunc("/v1/review", s.review)
 	mux.HandleFunc("/v1/proof", s.proof)
-	return s.securityHeaders(s.origin(s.auth(requestContext(s.rateLimit(mux)))))
+	return s.securityHeaders(s.origin(requestContext(s.rateLimit(s.auth(mux)))))
 }
 
 func (s *Server) ListenAndServe(addr string) error {
@@ -362,10 +400,17 @@ func (s *Server) file(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 		if abs, ok := s.resolveWorkspaceRootPath(req.Path); ok {
-			if err := os.WriteFile(abs, []byte(req.Content), 0600); err != nil {
+			if !s.workspacePathAllowed(abs) {
+				writeError(w, http.StatusForbidden, "workspace access policy blocks this path")
+				return
+			}
+			tx := transaction.New()
+			if err := tx.Write(abs, []byte(req.Content), 0600); err != nil {
+				_ = tx.Rollback()
 				writeError(w, http.StatusInternalServerError, "write file failed: "+err.Error())
 				return
 			}
+			tx.Commit()
 			writeJSON(w, http.StatusOK, map[string]any{"ok": true, "path": filepath.ToSlash(req.Path)})
 			return
 		}
@@ -386,6 +431,10 @@ func (s *Server) file(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if abs, ok := s.resolveWorkspaceRootPath(path); ok {
+		if !s.workspacePathAllowed(abs) {
+			writeError(w, http.StatusForbidden, "workspace access policy blocks this path")
+			return
+		}
 		info, err := os.Stat(abs)
 		if err != nil || info.IsDir() {
 			writeError(w, http.StatusNotFound, "file not found")
@@ -620,26 +669,61 @@ func samePath(a, b string) bool {
 }
 
 func listWorkspaceRootFiles(root, prefix string) ([]string, error) {
+	resolvedRoot, err := filepath.EvalSymlinks(root)
+	if err != nil { return nil, err }
+	root = resolvedRoot
+	policy, err := workspace.LoadIgnorePolicy(root)
+	if err != nil { return nil, fmt.Errorf("load workspace security policy: %w", err) }
 	prefix = filepath.ToSlash(strings.Trim(strings.TrimSpace(prefix), "/"))
 	files := make([]string, 0, 256)
-	err := filepath.WalkDir(root, func(path string, d os.DirEntry, err error) error {
+	err = filepath.WalkDir(root, func(path string, d os.DirEntry, err error) error {
 		if err != nil { return err }
+		if path == root { return nil }
+		rel, err := filepath.Rel(root, path)
+		if err != nil { return err }
+		rel = filepath.ToSlash(rel)
+		if isProtectedWorkspacePath(rel) || policy.Ignored(rel) || d.Type()&os.ModeSymlink != 0 {
+			if d.IsDir() { return filepath.SkipDir }
+			return nil
+		}
 		if d.IsDir() {
 			name := d.Name()
-			if name == ".git" || name == "node_modules" || name == "vendor" || name == "dist" || name == "build" || name == ".next" {
-				if path != root { return filepath.SkipDir }
+			if name == "node_modules" || name == "vendor" || name == "dist" || name == "build" || name == ".next" {
+				return filepath.SkipDir
 			}
 			return nil
 		}
-		rel, err := filepath.Rel(root, path)
-		if err != nil { return nil }
-		rel = filepath.ToSlash(rel)
 		if prefix != "" && !strings.HasPrefix(rel, prefix) { return nil }
 		files = append(files, filepath.ToSlash(root)+"/"+rel)
-		if len(files) >= 20000 { return filepath.SkipDir }
+		if len(files) >= 20000 { return filepath.SkipAll }
 		return nil
 	})
 	return files, err
+}
+
+func isProtectedWorkspacePath(rel string) bool {
+	for _, part := range strings.Split(filepath.ToSlash(filepath.Clean(rel)), "/") {
+		if part == ".git" || part == ".aicli" { return true }
+	}
+	return false
+}
+
+func (s *Server) workspacePathAllowed(abs string) bool {
+	s.rootsMu.RLock()
+	roots := append([]string(nil), s.roots...)
+	s.rootsMu.RUnlock()
+	bestRoot, bestRel := "", ""
+	for _, root := range roots {
+		rootAbs, err := filepath.Abs(root)
+		if err != nil { continue }
+		rel, err := filepath.Rel(rootAbs, abs)
+		if err != nil || rel == ".." || filepath.IsAbs(rel) || strings.HasPrefix(rel, ".."+string(os.PathSeparator)) { continue }
+		if len(rootAbs) > len(bestRoot) { bestRoot, bestRel = rootAbs, rel }
+	}
+	if bestRoot == "" || isProtectedWorkspacePath(filepath.ToSlash(bestRel)) { return false }
+	policy, err := workspace.LoadIgnorePolicy(bestRoot)
+	if err != nil { return false }
+	return !policy.Ignored(filepath.ToSlash(bestRel))
 }
 
 func (s *Server) history(w http.ResponseWriter, r *http.Request) {
@@ -854,6 +938,13 @@ func (s *Server) memory(w http.ResponseWriter, r *http.Request) {
 }
 
 func (s *Server) jobs(w http.ResponseWriter, r *http.Request) {
+	if r.Method == http.MethodDelete {
+		id:=strings.TrimSpace(r.URL.Query().Get("id"))
+		if id=="" { writeError(w,http.StatusBadRequest,"job id is required");return }
+		if !s.service.CancelJob(id) { writeError(w,http.StatusConflict,"job is not running or is no longer cancellable");return }
+		writeJSON(w,http.StatusAccepted,map[string]any{"id":id,"cancel_requested":true})
+		return
+	}
 	if r.Method == http.MethodGet {
 		id := strings.TrimSpace(r.URL.Query().Get("id"))
 		if id == "" {

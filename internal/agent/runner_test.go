@@ -276,3 +276,20 @@ func TestRunnerAcceptsNestedChatAgentV1Message(t *testing.T) {
 		t.Fatalf("unexpected normalized result: %+v", result)
 	}
 }
+
+
+func TestRunnerEmitsStructuredProgress(t *testing.T) {
+	sender := &scriptedSender{responses: []string{
+		`{"protocol_version":"fuze-agent-v1","type":"tool_call","tool_calls":[{"id":"call_progress","name":"workspace.read_file","arguments":{"path":"README.md"}}]}`,
+		`{"protocol_version":"fuze-agent-v1","type":"final","response":"done"}`,
+	}}
+	registry := NewToolRegistry()
+	if err := registry.Register(testToolDefinition("workspace.read_file"), func(context.Context, json.RawMessage) (any, error) {
+		return map[string]string{"content":"ok"}, nil
+	}); err != nil { t.Fatal(err) }
+	var events []AgentEvent
+	runner := Runner{Sender:sender,Tools:registry,OnEvent:func(event AgentEvent){events=append(events,event)}}
+	if _, err := runner.Run(context.Background(),"test-provider",[]provider.Message{{Role:"user",Content:"read README"}},provider.RequestOptions{},nil); err != nil { t.Fatal(err) }
+	if len(events) < 5 { t.Fatalf("expected model and tool progress events, got %#v",events) }
+	if events[0].Phase != "model" || events[len(events)-1].Phase != "complete" { t.Fatalf("unexpected progress sequence: %#v",events) }
+}

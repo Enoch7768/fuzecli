@@ -287,7 +287,9 @@ func (rt ToolRuntime) applyEdits(ctx context.Context,raw json.RawMessage,a map[s
 	if err!=nil{return map[string]any{"applied":false,"changed":result.Changed,"verification":result.Output},err}
 	if verifyRequested&&!verifierAvailable{result.Output="Verification skipped: no supported project manifest was found."}
 	if rt.Index!=nil{_ = rt.Index.Refresh()};if rt.Store!=nil{_ = rt.Store.MarkTouched(result.Changed);_ = rt.Store.RefreshHashes(result.Changed)}
-	return map[string]any{"applied":true,"changed":result.Changed,"verified":verifyRequested&&verifierAvailable,"verification":result.Output},nil
+	verificationStatus:="not_requested"
+	if verifyRequested { verificationStatus="skipped"; if verifierAvailable { if result.Skipped { verificationStatus="skipped" } else if result.Passed { verificationStatus="passed" } else { verificationStatus="failed" } } }
+	return map[string]any{"applied":true,"changed":result.Changed,"verified":verificationStatus=="passed","verification_status":verificationStatus,"verification":result.Output},nil
 }
 
 func (rt ToolRuntime) projectHealth(a map[string]any)(any,error){
@@ -498,12 +500,15 @@ func (rt ToolRuntime) contextGet(a map[string]any)(any,error){
 	}
 }
 func (rt ToolRuntime) checkpoint(a map[string]any)(any,error){
-	id:=stringArg(a,"task_id");if strings.ContainsAny(id,"/\\")||id=="."||id==".."{return nil,errors.New("task_id must be a simple identifier")}
+	id:=stringArg(a,"task_id");if id==""||strings.ContainsAny(id,"/\\")||id=="."||id==".."{return nil,errors.New("task_id must be a non-empty simple identifier")}
 	dir:=filepath.Join(rt.Root,".aicli","checkpoints");if e:=os.MkdirAll(dir,0700);e!=nil{return nil,e}
 	summary:=stringArg(a,"summary");verification:=stringArg(a,"verification")
 	if containsCredentialLikeText(summary)||containsCredentialLikeText(verification){return nil,errors.New("checkpoint appears to contain credential-like text; remove secrets before saving")}
 	data:=map[string]any{"task_id":id,"summary":summary,"completed":a["completed"],"pending":a["pending"],"files_touched":a["files_touched"],"verification":verification,"saved_at":time.Now().UTC()}
-	b,e:=json.MarshalIndent(data,"","  ");if e!=nil{return nil,e};target:=filepath.Join(dir,id+".json");tmp:=target+".tmp";if e=os.WriteFile(tmp,b,0600);e!=nil{return nil,e};if e=os.Rename(tmp,target);e!=nil{_ = os.Remove(tmp);return nil,e};return map[string]any{"saved":true,"task_id":id,"path":filepath.ToSlash(filepath.Join(".aicli","checkpoints",id+".json"))},nil
+	b,e:=json.MarshalIndent(data,"","  ");if e!=nil{return nil,e};target:=filepath.Join(dir,id+".json")
+	file,e:=os.CreateTemp(dir,"."+id+"-*.tmp");if e!=nil{return nil,e};tmp:=file.Name();defer os.Remove(tmp)
+	if e=file.Chmod(0600);e!=nil{_ = file.Close();return nil,e};if _,e=file.Write(b);e!=nil{_ = file.Close();return nil,e};if e=file.Sync();e!=nil{_ = file.Close();return nil,e};if e=file.Close();e!=nil{return nil,e}
+	if e=os.Rename(tmp,target);e!=nil{return nil,e};return map[string]any{"saved":true,"task_id":id,"path":filepath.ToSlash(filepath.Join(".aicli","checkpoints",id+".json"))},nil
 }
 
 func intArg(a map[string]any,key string,def int)int{v,ok:=a[key];if !ok{return def};switch n:=v.(type){case json.Number:i,e:=strconv.Atoi(n.String());if e==nil{return i};case float64:return int(n)};return def}

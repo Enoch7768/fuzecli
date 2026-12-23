@@ -34,6 +34,7 @@ type agentRunRequest struct {
 	ApprovedDeletions []string `json:"approved_deletions,omitempty"`
 }
 type agentRunResponse struct {
+	RunID string `json:"run_id,omitempty"`
 	Content string `json:"content"`
 	Steps int `json:"steps"`
 	ToolCalls int `json:"tool_calls"`
@@ -43,6 +44,7 @@ type agentRunResponse struct {
 	Applied bool `json:"applied"`
 	PendingApprovals []toolApprovalRequest `json:"pending_approvals,omitempty"`
 	PendingDeletions []string `json:"pending_deletions,omitempty"`
+	Warnings []string `json:"warnings,omitempty"`
 }
 
 func (s *Server) agentRun(w http.ResponseWriter, r *http.Request) {
@@ -79,10 +81,29 @@ func (s *Server) agentRun(w http.ResponseWriter, r *http.Request) {
 	history,err:=a.Store.History(40);if err!=nil{writeError(w,http.StatusInternalServerError,"could not load conversation history");return}
 	messages:=make([]provider.Message,0,len(history)+2);messages=append(messages,provider.Message{Role:"system",Content:system});messages=append(messages,history...);messages=append(messages,provider.Message{Role:"user",Content:req.Prompt})
 	requestID:=strings.TrimSpace(req.RequestID);if requestID==""{requestID=fmt.Sprintf("agent-%d",time.Now().UnixNano())}
+	runStore := s.getAgentRunStore()
+	if runStore == nil {
+		writeError(w, http.StatusServiceUnavailable, "durable agent run storage is unavailable")
+		return
+	}
+	durableRun,runErr:=runStore.Start(providerName,model)
+	if runErr!=nil { writeError(w,http.StatusServiceUnavailable,"durable agent run storage is unavailable");return }
+	var journalErr error
+	runCtx,cancelRun:=context.WithCancel(r.Context())
+	s.agentRunsMu.Lock()
+	if s.agentRunCancels==nil { s.agentRunCancels=make(map[string]context.CancelFunc) }
+	s.agentRunCancels[durableRun.ID]=cancelRun
+	s.agentRunsMu.Unlock()
+	defer func(){ cancelRun(); s.agentRunsMu.Lock(); delete(s.agentRunCancels,durableRun.ID); s.agentRunsMu.Unlock() }()
 	s.service.emitEvent(StudioEvent{RequestID:requestID,Type:"session.started",Phase:"preparing",Message:"Preparing agent and workspace tools",Percent:3})
 	s.service.emitEvent(StudioEvent{RequestID:requestID,Type:"generation.started",Phase:"generation",Message:"Running tool-enabled agent",Provider:providerName,Model:model,Percent:15})
-	runner:=agent.Runner{Sender:a.Registry,Tools:a.AgentTools}
-	result,err:=runner.Run(r.Context(),providerName,messages,provider.RequestOptions{Model:model,Temperature:0.2,MaxTokens:16000,BillingMode:req.BillingMode,RequestID:requestID},func(ctx context.Context,def agent.ToolDefinition,raw json.RawMessage)error{
+	runner:=agent.Runner{Sender:a.Registry,Tools:a.AgentTools,OnEvent:func(event agent.AgentEvent){
+		if err:=runStore.Progress(durableRun.ID,event.Phase,event.Message,event.Step,event.ToolCalls);err!=nil && journalErr==nil { journalErr=err }
+		percent:=15
+		if event.Step>0 { percent=15+(event.Step*65)/agent.DefaultMaxAgentSteps; if percent>85 { percent=85 } }
+		s.service.emitEvent(StudioEvent{RequestID:requestID,Type:"agent.progress",Phase:event.Phase,Message:event.Message,Provider:providerName,Model:model,Percent:percent})
+	}}
+	result,err:=runner.Run(runCtx,providerName,messages,provider.RequestOptions{Model:model,Temperature:0.2,MaxTokens:16000,BillingMode:req.BillingMode,RequestID:requestID},func(ctx context.Context,def agent.ToolDefinition,raw json.RawMessage)error{
 		deletions:=toolDeletionPaths(def.Name,raw)
 		missing:=consumeWorkspaceDeletionApprovals(approvedDeletions,deletions)
 		if len(missing)>0 {pendingDeletions=append(pendingDeletions,missing...);return fmt.Errorf("explicit FuzeCLI confirmation required before deleting: %s",strings.Join(missing,", "))}
@@ -90,30 +111,34 @@ func (s *Server) agentRun(w http.ResponseWriter, r *http.Request) {
 		if required {if !consumeToolApproval(approved,def.Name,raw)&&!(def.Name=="workspace.apply_edits"&&len(deletions)>0&&toolRequestContainsOnlyDeletes(raw)){pendingApprovals=appendPendingToolApproval(pendingApprovals,def.Name,raw);return fmt.Errorf("explicit user approval required for this exact %s call",def.Name)}}
 		return nil
 	})
+	written:=collectAppliedWorkspaceFiles(result.ToolResults)
+	warnings:=[]string{}
+	if journalErr!=nil { warnings=append(warnings,"Durable run progress could not be fully recorded: "+journalErr.Error()) }
+	if len(written)>0{
+		if a.Repository!=nil{if refreshErr:=a.Repository.Refresh();refreshErr!=nil{warnings=append(warnings,"Repository index refresh failed: "+refreshErr.Error())}}
+		if markErr:=a.Store.MarkTouched(written);markErr!=nil{warnings=append(warnings,"Could not persist touched-file metadata: "+markErr.Error())}
+		if hashErr:=a.Store.RefreshHashes(written);hashErr!=nil{warnings=append(warnings,"Could not refresh workspace file hashes: "+hashErr.Error())}
+	}
 	if len(pendingApprovals)>0||len(pendingDeletions)>0 {
-		writeJSON(w,http.StatusOK,agentRunResponse{Content:"This task needs your approval before FuzeCLI can continue.",Steps:result.Steps,ToolCalls:result.ToolCalls,Provider:providerName,Model:model,PendingApprovals:pendingApprovals,PendingDeletions:uniqueStrings(pendingDeletions)})
+		if finishErr:=s.finishAgentRun(runStore, durableRun.ID,platform.AgentRunAwaitingApproval,result.Steps,result.ToolCalls,written);finishErr!=nil { warnings=append(warnings,"Could not persist agent run status: "+finishErr.Error()) }
+		writeJSON(w,http.StatusOK,agentRunResponse{RunID:durableRun.ID,Content:"This task needs your approval before FuzeCLI can continue.",Steps:result.Steps,ToolCalls:result.ToolCalls,Provider:providerName,Model:model,WrittenFiles:written,Applied:len(written)>0,PendingApprovals:pendingApprovals,PendingDeletions:uniqueStrings(pendingDeletions),Warnings:warnings})
 		return
 	}
 	if err!=nil{
+		terminalStatus:=platform.AgentRunFailed
+		if errors.Is(err,context.Canceled) { terminalStatus=platform.AgentRunCancelled }
+		if finishErr:=s.finishAgentRun(runStore, durableRun.ID,terminalStatus,result.Steps,result.ToolCalls,written);finishErr!=nil { warnings=append(warnings,"Could not persist agent run status: "+finishErr.Error()) }
 		status:=http.StatusBadGateway;if errors.Is(err,context.Canceled)||errors.Is(err,context.DeadlineExceeded){status=http.StatusRequestTimeout}
 		s.service.emitEvent(StudioEvent{RequestID:requestID,Type:"generation.failed",Phase:"agent",Message:err.Error(),Provider:providerName,Model:model})
-		writeJSON(w,status,map[string]any{"error":err.Error(),"steps":result.Steps,"tool_calls":result.ToolCalls});return
+		writeJSON(w,status,map[string]any{"run_id":durableRun.ID,"error":err.Error(),"steps":result.Steps,"tool_calls":result.ToolCalls,"written_files":written,"applied":len(written)>0,"warnings":warnings});return
 	}
-	var written []string
-	for _,toolResult:=range result.ToolResults{
-		if toolResult.Status!=agent.ToolResultSuccess||toolResult.Name!="workspace.apply_edits"{continue}
-		var applied struct{Changed []string `json:"changed"`;Applied bool `json:"applied"`}
-		if json.Unmarshal(toolResult.Result,&applied)==nil&&applied.Applied{written=append(written,applied.Changed...)}
-	}
-	if len(written)>0{
-		seen:=map[string]bool{};unique:=written[:0];for _,path:=range written{if !seen[path]{seen[path]=true;unique=append(unique,path)}};written=unique
-		if a.Repository!=nil{_ = a.Repository.Refresh()}
-		_ = a.Store.MarkTouched(written);_ = a.Store.RefreshHashes(written)
-	}
-	_ = a.Store.AddMessage(provider.Message{Role:"user",Content:req.Prompt})
-	_ = a.Store.AddMessage(provider.Message{Role:"assistant",Content:result.Response})
-	s.service.emitEvent(StudioEvent{RequestID:requestID,Type:"generation.completed",Phase:"complete",Message:"Agent finished",Provider:providerName,Model:model,Percent:100})
-	writeJSON(w,http.StatusOK,agentRunResponse{Content:result.Response,Steps:result.Steps,ToolCalls:result.ToolCalls,Provider:providerName,Model:model,WrittenFiles:written,Applied:len(written)>0,PendingApprovals:pendingApprovals})
+	if finishErr:=s.finishAgentRun(runStore, durableRun.ID,platform.AgentRunSucceeded,result.Steps,result.ToolCalls,written);finishErr!=nil { warnings=append(warnings,"Could not persist completed agent run: "+finishErr.Error()) }
+	if historyErr:=a.Store.AddMessage(provider.Message{Role:"user",Content:req.Prompt});historyErr!=nil{warnings=append(warnings,"Could not persist user message: "+historyErr.Error())}
+	if historyErr:=a.Store.AddMessage(provider.Message{Role:"assistant",Content:result.Response});historyErr!=nil{warnings=append(warnings,"Could not persist assistant response: "+historyErr.Error())}
+	completionMessage:="Agent finished"
+	if len(warnings)>0{completionMessage="Agent finished with workspace metadata warnings"}
+	s.service.emitEvent(StudioEvent{RequestID:requestID,Type:"generation.completed",Phase:"complete",Message:completionMessage,Provider:providerName,Model:model,Percent:100})
+	writeJSON(w,http.StatusOK,agentRunResponse{RunID:durableRun.ID,Content:result.Response,Steps:result.Steps,ToolCalls:result.ToolCalls,Provider:providerName,Model:model,WrittenFiles:written,Applied:len(written)>0,PendingApprovals:pendingApprovals,Warnings:warnings})
 }
 
 func consumeToolApproval(approved map[string]bool, name string, raw json.RawMessage) bool {
@@ -229,4 +254,25 @@ func toolRequestContainsOnlyDeletes(raw json.RawMessage) bool {
 	if json.Unmarshal(raw, &request) != nil || len(request.Files) == 0 { return false }
 	for _, file := range request.Files { if file.Action != "delete" { return false } }
 	return true
+}
+
+
+// collectAppliedWorkspaceFiles retains evidence of edits even if a later model
+// step fails or pauses for approval. A failed overall run may still have made
+// successful, durable changes that must be reflected in workspace metadata.
+func collectAppliedWorkspaceFiles(results []agent.ToolResult) []string {
+	seen:=map[string]bool{}
+	written:=[]string{}
+	for _,toolResult:=range results {
+		if toolResult.Status!=agent.ToolResultSuccess || toolResult.Name!="workspace.apply_edits" { continue }
+		var applied struct {
+			Changed []string `json:"changed"`
+			Applied bool `json:"applied"`
+		}
+		if json.Unmarshal(toolResult.Result,&applied)!=nil || !applied.Applied { continue }
+		for _,filePath:=range applied.Changed {
+			if filePath!="" && !seen[filePath] { seen[filePath]=true;written=append(written,filePath) }
+		}
+	}
+	return written
 }

@@ -20,6 +20,8 @@ import (
 	"github.com/Enoch7768/fuzecli/internal/generation"
 	"github.com/Enoch7768/fuzecli/internal/provider"
 	"github.com/Enoch7768/fuzecli/internal/platform"
+	"github.com/Enoch7768/fuzecli/internal/workspace"
+	"github.com/Enoch7768/fuzecli/internal/transaction"
 )
 
 const MaxAttachmentBytes = 2 << 20
@@ -213,7 +215,7 @@ func (s *Service) Chat(ctx context.Context, req ChatRequest) (ChatResponse, erro
 				for _, file := range parsed.Plan.Files { paths = append(paths, file.Path) }
 				vr, verifyErr := verify.Detect(s.App.Store.Root, paths)
 				if verifyErr != nil { return agent.VerificationResult{Passed:false, Output:verifyErr.Error()} }
-				return agent.VerificationResult{Passed:vr.Passed, Output:vr.Output}
+				return agent.VerificationResult{Passed:vr.Passed, Skipped:vr.Skipped, Output:vr.Output}
 			})
 			if executeErr != nil && strings.Contains(executeErr.Error(), "rollback failed:") {
 				s.emitEvent(StudioEvent{RequestID:requestID, Type:"apply.failed", Phase:"rollback", Message:executeErr.Error()})
@@ -229,6 +231,11 @@ func (s *Service) Chat(ctx context.Context, req ChatRequest) (ChatResponse, erro
 			if verification.Passed {
 				written = verification.Changed
 				s.emitEvent(StudioEvent{RequestID:requestID, Type:"verification.completed", Phase:"verification", Message:"Verification passed; workspace changes committed", Percent:86})
+				break
+			}
+			if verification.Skipped {
+				written = verification.Changed
+				s.emitEvent(StudioEvent{RequestID:requestID, Type:"verification.skipped", Phase:"verification", Message:verification.Output+" Changes were applied but remain unverified; run the appropriate checks manually.", Percent:86})
 				break
 			}
 			diagnostic := strings.TrimSpace(verification.Output)
@@ -322,8 +329,14 @@ func (s *Service) WriteUploadedFile(rel string, data []byte) error {
 	if clean == "" || filepath.Base(clean) != filepath.Base(rel) || strings.Contains(clean, "..") { return errors.New("invalid uploaded filename") }
 	path, err := generation.Resolve(s.App.Store.Root, clean)
 	if err != nil { return err }
+	if err := s.validateWorkspacePath(clean); err != nil { return err }
 	if info, statErr := os.Stat(path); statErr == nil && info.IsDir() { return fmt.Errorf("%s is a directory", clean) }
-	if err := os.WriteFile(path, data, 0600); err != nil { return fmt.Errorf("write uploaded file: %w", err) }
+	tx := transaction.New()
+	if err := tx.Write(path, data, 0600); err != nil {
+		_ = tx.Rollback()
+		return fmt.Errorf("write uploaded file: %w", err)
+	}
+	tx.Commit()
 	if err := s.App.Store.MarkTouched([]string{clean}); err != nil { return err }
 	return s.App.Store.RefreshHashes([]string{clean})
 }
@@ -338,6 +351,7 @@ func (s *Service) WriteFile(rel, content string) error {
 	if _, err := generation.Resolve(s.App.Store.Root, rel); err != nil {
 		return err
 	}
+	if err := s.validateWorkspacePath(rel); err != nil { return err }
 	plan := generation.Plan{Files: []generation.FileChange{{Path: rel, Content: content, Action: "modify"}}}
 	written, err := generation.Apply(s.App.Store.Root, plan)
 	if err != nil {
@@ -357,6 +371,7 @@ func (s *Service) ReadFile(rel string) (string, error) {
 	if err != nil {
 		return "", err
 	}
+	if err := s.validateWorkspacePath(rel); err != nil { return "", err }
 	info, err := os.Stat(path)
 	if err != nil {
 		return "", err
@@ -412,25 +427,24 @@ func (s *Service) ListFiles(prefix string) ([]string, error) {
 		return nil, errors.New("workspace not initialized")
 	}
 	root := s.App.Store.Root
+	policy, err := workspace.LoadIgnorePolicy(root)
+	if err != nil { return nil, fmt.Errorf("load workspace security policy: %w", err) }
 	prefix = filepath.ToSlash(strings.Trim(strings.TrimSpace(prefix), "/"))
 	files := make([]string, 0, 128)
-	err := filepath.WalkDir(root, func(path string, entry os.DirEntry, err error) error {
+	err = filepath.WalkDir(root, func(path string, entry os.DirEntry, err error) error {
 		if err != nil {
 			return err
 		}
-		if entry.IsDir() {
-			rel, _ := filepath.Rel(root, path)
-			name := filepath.Base(rel)
-			if name == ".git" || name == ".aicli" {
-				return filepath.SkipDir
-			}
+		if path == root { return nil }
+		if entry.Type()&os.ModeSymlink != 0 { return nil }
+		rel, err := filepath.Rel(root, path)
+		if err != nil { return err }
+		rel = filepath.ToSlash(rel)
+		if isInternalWorkspacePath(rel) || policy.Ignored(rel) {
+			if entry.IsDir() { return filepath.SkipDir }
 			return nil
 		}
-		rel, err := filepath.Rel(root, path)
-		if err != nil {
-			return err
-		}
-		rel = filepath.ToSlash(rel)
+		if entry.IsDir() { return nil }
 		if prefix != "" && !strings.HasPrefix(rel, prefix) {
 			return nil
 		}
@@ -593,7 +607,7 @@ func (s *Service) StartBackgroundJob(ctx context.Context, req ChatRequest) (plat
 	jobContext, cancel := context.WithTimeout(context.WithoutCancel(ctx), 5*time.Minute)
 	job, err := s.App.Platform.Jobs.Start(jobContext, req.Prompt, func(ctx context.Context, progress func(string)) (string, error) {
 		defer cancel()
-		progress("agent started")
+		progress("background response generation started")
 		req.Apply = false
 		result, err := s.Chat(ctx, req)
 		if err != nil {
@@ -607,6 +621,11 @@ func (s *Service) StartBackgroundJob(ctx context.Context, req ChatRequest) (plat
 		return platform.BackgroundJob{}, err
 	}
 	return job, nil
+}
+
+func (s *Service) CancelJob(id string) bool {
+	if s == nil || s.App == nil || s.App.Platform == nil { return false }
+	return s.App.Platform.Jobs.Cancel(id)
 }
 
 func (s *Service) Job(id string) (platform.BackgroundJob, bool) {
@@ -633,4 +652,33 @@ func (s *Service) ContextGraph() (platform.ContextGraph, error) {
 func (s *Service) SaveProof(proof platform.Proof) (platform.Proof, error) {
 	if s == nil || s.App == nil || s.App.Store == nil { return platform.Proof{}, errors.New("workspace not initialized") }
 	return platform.SaveProof(s.App.Store.Root, proof)
+}
+
+
+func (s *Service) validateWorkspacePath(rel string) error {
+	clean := filepath.ToSlash(filepath.Clean(strings.TrimSpace(rel)))
+	if clean == "" || clean == "." || isInternalWorkspacePath(clean) {
+		return fmt.Errorf("workspace access policy blocks %q", rel)
+	}
+	for _, part := range strings.Split(clean, "/") {
+		if part == ".git" || part == ".aicli" {
+			return fmt.Errorf("workspace access policy blocks %q", rel)
+		}
+	}
+	policy, err := workspace.LoadIgnorePolicy(s.App.Store.Root)
+	if err != nil {
+		return fmt.Errorf("load workspace security policy: %w", err)
+	}
+	if policy.Ignored(clean) {
+		return fmt.Errorf("workspace access policy blocks %q", rel)
+	}
+	return nil
+}
+
+func isInternalWorkspacePath(rel string) bool {
+	clean := filepath.ToSlash(filepath.Clean(rel))
+	for _, part := range strings.Split(clean, "/") {
+		if part == ".git" || part == ".aicli" { return true }
+	}
+	return false
 }

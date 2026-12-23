@@ -70,13 +70,8 @@ func (t *Transaction) Write(path string, content []byte, mode os.FileMode) error
 	if err := os.MkdirAll(filepath.Dir(path), 0755); err != nil {
 		return fmt.Errorf("create directory for %s: %w", path, err)
 	}
-	temp := fmt.Sprintf("%s.fuzetx", path)
-	if err := os.WriteFile(temp, content, mode.Perm()); err != nil {
+	if err := writeFileAtomically(path, content, mode); err != nil {
 		return fmt.Errorf("stage %s: %w", path, err)
-	}
-	if err := os.Rename(temp, path); err != nil {
-		_ = os.Remove(temp)
-		return fmt.Errorf("commit %s: %w", path, err)
 	}
 	t.changed = append(t.changed, path)
 	return nil
@@ -115,15 +110,7 @@ func (t *Transaction) Rollback() error {
 				}
 				continue
 			}
-			temp := fmt.Sprintf("%s.fuzerollback", path)
-			if err := os.WriteFile(temp, snapshot.Content, snapshot.Mode.Perm()); err != nil {
-				if firstErr == nil {
-					firstErr = err
-				}
-				continue
-			}
-			if err := os.Rename(temp, path); err != nil {
-				_ = os.Remove(temp)
+			if err := writeFileAtomically(path, snapshot.Content, snapshot.Mode); err != nil {
 				if firstErr == nil {
 					firstErr = err
 				}
@@ -142,4 +129,33 @@ func (t *Transaction) Commit() {
 	t.closed = true
 	t.snapshots = nil
 	t.changed = nil
+}
+
+
+// writeFileAtomically stages data in a uniquely-created file beside the target.
+// CreateTemp prevents an attacker from pre-creating a predictable symlink at the
+// staging path and redirecting writes outside the workspace.
+func writeFileAtomically(path string, content []byte, mode os.FileMode) error {
+	file, err := os.CreateTemp(filepath.Dir(path), "."+filepath.Base(path)+".fuzetx-*")
+	if err != nil {
+		return err
+	}
+	temp := file.Name()
+	defer os.Remove(temp)
+	if err := file.Chmod(mode.Perm()); err != nil {
+		_ = file.Close()
+		return err
+	}
+	if _, err := file.Write(content); err != nil {
+		_ = file.Close()
+		return err
+	}
+	if err := file.Sync(); err != nil {
+		_ = file.Close()
+		return err
+	}
+	if err := file.Close(); err != nil {
+		return err
+	}
+	return os.Rename(temp, path)
 }

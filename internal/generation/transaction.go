@@ -52,8 +52,11 @@ func createAutomaticSnapshot(root string, plan Plan) (string, error) {
 
 	stamp := time.Now().UTC().Format("20060102-150405.000000000")
 	target := filepath.Join(dir, stamp+"-auto.zip")
-	tmp := target + ".tmp"
-	file, err := os.Create(tmp)
+	file, err := os.CreateTemp(dir, ".snapshot-*.tmp")
+	tmp := ""
+	if file != nil {
+		tmp = file.Name()
+	}
 	if err != nil {
 		return "", fmt.Errorf("create snapshot: %w", err)
 	}
@@ -132,6 +135,11 @@ func createAutomaticSnapshot(root string, plan Plan) (string, error) {
 	}
 
 	if err := zw.Close(); err != nil {
+		_ = file.Close()
+		_ = os.Remove(tmp)
+		return "", err
+	}
+	if err := file.Sync(); err != nil {
 		_ = file.Close()
 		_ = os.Remove(tmp)
 		return "", err
@@ -215,15 +223,37 @@ func RestorePlanSnapshot(root, snapshot string) error {
 		if err := os.MkdirAll(filepath.Dir(target), 0755); err != nil {
 			return err
 		}
-		tmp := target + ".fuzerollback"
-		if err := os.WriteFile(tmp, data, 0644); err != nil {
-			_ = os.Remove(tmp)
-			return err
-		}
-		if err := os.Rename(tmp, target); err != nil {
-			_ = os.Remove(tmp)
+		if err := writeRestoredFile(target, data); err != nil {
 			return err
 		}
 	}
 	return nil
+}
+
+
+// writeRestoredFile uses an unpredictable, exclusively-created staging file in
+// the destination directory so pre-created symlinks cannot redirect rollback data.
+func writeRestoredFile(target string, data []byte) error {
+	file, err := os.CreateTemp(filepath.Dir(target), "."+filepath.Base(target)+".rollback-*")
+	if err != nil {
+		return err
+	}
+	temp := file.Name()
+	defer os.Remove(temp)
+	if err := file.Chmod(0644); err != nil {
+		_ = file.Close()
+		return err
+	}
+	if _, err := file.Write(data); err != nil {
+		_ = file.Close()
+		return err
+	}
+	if err := file.Sync(); err != nil {
+		_ = file.Close()
+		return err
+	}
+	if err := file.Close(); err != nil {
+		return err
+	}
+	return os.Rename(temp, target)
 }

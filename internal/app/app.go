@@ -368,10 +368,13 @@ func (a *App) askOnceValidated(
 				return agent.VerificationResult{Passed: false, Output: detectErr.Error()}
 			}
 			fmt.Println(verify.Format(vr))
-			return agent.VerificationResult{Passed: vr.Passed, Output: vr.Output}
+			return agent.VerificationResult{Passed: vr.Passed, Skipped: vr.Skipped, Output: vr.Output}
 		})
-		if verification.Passed {
+		if verification.Passed || verification.Skipped {
 			written = verification.Changed
+			if verification.Skipped {
+				fmt.Println("Changes applied, but verification was skipped; review and test them manually.")
+			}
 			break
 		}
 		diagnostic := strings.TrimSpace(verification.Output)
