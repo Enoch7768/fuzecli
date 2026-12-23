@@ -159,7 +159,7 @@ func ParsePlan(raw string) (Plan, error) {
 	if len(plan.Files) == 0 {
 		return Plan{}, errors.New("generation JSON contains no files")
 	}
-	for _, f := range plan.Files {
+	for i, f := range plan.Files {
 		if f.Path == "" {
 			return Plan{}, fmt.Errorf("file %d has empty path", i)
 		}
@@ -381,7 +381,7 @@ func Apply(root string, plan Plan) ([]string, error) {
 	stagedFiles := make([]staged, 0, len(plan.Files))
 	seen := make(map[string]struct{}, len(plan.Files))
 
-	for i, f := range plan.Files {
+	for _, f := range plan.Files {
 		path, err := Resolve(root, f.Path)
 		if err != nil {
 			return nil, err
