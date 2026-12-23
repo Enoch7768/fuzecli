@@ -20,6 +20,7 @@ import (
 	"github.com/Enoch7768/fuzecli/internal/generation"
 	"github.com/Enoch7768/fuzecli/internal/platform"
 	"github.com/Enoch7768/fuzecli/internal/workspace"
+	"github.com/Enoch7768/fuzecli/internal/transaction"
 )
 
 type Server struct {
@@ -367,10 +368,13 @@ func (s *Server) file(w http.ResponseWriter, r *http.Request) {
 				writeError(w, http.StatusForbidden, "workspace access policy blocks this path")
 				return
 			}
-			if err := os.WriteFile(abs, []byte(req.Content), 0600); err != nil {
+			tx := transaction.New()
+			if err := tx.Write(abs, []byte(req.Content), 0600); err != nil {
+				_ = tx.Rollback()
 				writeError(w, http.StatusInternalServerError, "write file failed: "+err.Error())
 				return
 			}
+			tx.Commit()
 			writeJSON(w, http.StatusOK, map[string]any{"ok": true, "path": filepath.ToSlash(req.Path)})
 			return
 		}
