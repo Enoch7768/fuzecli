@@ -43,6 +43,7 @@ type agentRunResponse struct {
 	Applied bool `json:"applied"`
 	PendingApprovals []toolApprovalRequest `json:"pending_approvals,omitempty"`
 	PendingDeletions []string `json:"pending_deletions,omitempty"`
+	Warnings []string `json:"warnings,omitempty"`
 }
 
 func (s *Server) agentRun(w http.ResponseWriter, r *http.Request) {
@@ -105,15 +106,19 @@ func (s *Server) agentRun(w http.ResponseWriter, r *http.Request) {
 		var applied struct{Changed []string `json:"changed"`;Applied bool `json:"applied"`}
 		if json.Unmarshal(toolResult.Result,&applied)==nil&&applied.Applied{written=append(written,applied.Changed...)}
 	}
+	warnings:=[]string{}
 	if len(written)>0{
 		seen:=map[string]bool{};unique:=written[:0];for _,path:=range written{if !seen[path]{seen[path]=true;unique=append(unique,path)}};written=unique
-		if a.Repository!=nil{_ = a.Repository.Refresh()}
-		_ = a.Store.MarkTouched(written);_ = a.Store.RefreshHashes(written)
+		if a.Repository!=nil{if refreshErr:=a.Repository.Refresh();refreshErr!=nil{warnings=append(warnings,"Repository index refresh failed: "+refreshErr.Error())}}
+		if markErr:=a.Store.MarkTouched(written);markErr!=nil{warnings=append(warnings,"Could not persist touched-file metadata: "+markErr.Error())}
+		if hashErr:=a.Store.RefreshHashes(written);hashErr!=nil{warnings=append(warnings,"Could not refresh workspace file hashes: "+hashErr.Error())}
 	}
-	_ = a.Store.AddMessage(provider.Message{Role:"user",Content:req.Prompt})
-	_ = a.Store.AddMessage(provider.Message{Role:"assistant",Content:result.Response})
-	s.service.emitEvent(StudioEvent{RequestID:requestID,Type:"generation.completed",Phase:"complete",Message:"Agent finished",Provider:providerName,Model:model,Percent:100})
-	writeJSON(w,http.StatusOK,agentRunResponse{Content:result.Response,Steps:result.Steps,ToolCalls:result.ToolCalls,Provider:providerName,Model:model,WrittenFiles:written,Applied:len(written)>0,PendingApprovals:pendingApprovals})
+	if historyErr:=a.Store.AddMessage(provider.Message{Role:"user",Content:req.Prompt});historyErr!=nil{warnings=append(warnings,"Could not persist user message: "+historyErr.Error())}
+	if historyErr:=a.Store.AddMessage(provider.Message{Role:"assistant",Content:result.Response});historyErr!=nil{warnings=append(warnings,"Could not persist assistant response: "+historyErr.Error())}
+	completionMessage:="Agent finished"
+	if len(warnings)>0{completionMessage="Agent finished with workspace metadata warnings"}
+	s.service.emitEvent(StudioEvent{RequestID:requestID,Type:"generation.completed",Phase:"complete",Message:completionMessage,Provider:providerName,Model:model,Percent:100})
+	writeJSON(w,http.StatusOK,agentRunResponse{Content:result.Response,Steps:result.Steps,ToolCalls:result.ToolCalls,Provider:providerName,Model:model,WrittenFiles:written,Applied:len(written)>0,PendingApprovals:pendingApprovals,Warnings:warnings})
 }
 
 func consumeToolApproval(approved map[string]bool, name string, raw json.RawMessage) bool {
