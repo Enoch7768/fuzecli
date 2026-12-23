@@ -3,6 +3,7 @@ package transaction
 import (
 	"os"
 	"path/filepath"
+	"runtime"
 	"testing"
 )
 
@@ -85,5 +86,38 @@ func TestClosedTransactionRejectsChanges(t *testing.T) {
 	tx.Commit()
 	if err := tx.Capture("file.txt"); err == nil {
 		t.Fatal("expected closed transaction to reject capture")
+	}
+}
+
+
+func TestWriteDoesNotFollowPredictableStagingSymlink(t *testing.T) {
+	if runtime.GOOS == "windows" {
+		t.Skip("creating symlinks may require elevated privileges on Windows")
+	}
+	root := t.TempDir()
+	outside := filepath.Join(t.TempDir(), "outside.txt")
+	if err := os.WriteFile(outside, []byte("keep-secret"), 0600); err != nil {
+		t.Fatal(err)
+	}
+	target := filepath.Join(root, "victim.txt")
+	if err := os.Symlink(outside, target+".fuzetx"); err != nil {
+		t.Skipf("symlink unavailable: %v", err)
+	}
+	if err := New().Write(target, []byte("safe-content"), 0640); err != nil {
+		t.Fatalf("write failed: %v", err)
+	}
+	got, err := os.ReadFile(outside)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if string(got) != "keep-secret" {
+		t.Fatalf("predictable staging symlink target was modified: %q", got)
+	}
+	got, err = os.ReadFile(target)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if string(got) != "safe-content" {
+		t.Fatalf("target content = %q, want safe-content", got)
 	}
 }
