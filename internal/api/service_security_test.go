@@ -4,6 +4,7 @@ import (
 	"os"
 	"path/filepath"
 	"reflect"
+	"runtime"
 	"testing"
 
 	"github.com/Enoch7768/fuzecli/internal/app"
@@ -59,6 +60,11 @@ func TestServiceListFilesFiltersSecretsAndInternalDirectories(t *testing.T) {
 		path := filepath.Join(root, filepath.FromSlash(rel))
 		if err := os.MkdirAll(filepath.Dir(path), 0700); err != nil { t.Fatal(err) }
 		if err := os.WriteFile(path, []byte("x"), 0600); err != nil { t.Fatal(err) }
+	}
+	if runtime.GOOS != "windows" {
+		outside := filepath.Join(t.TempDir(), "outside.txt")
+		if err := os.WriteFile(outside, []byte("external"), 0600); err != nil { t.Fatal(err) }
+		if err := os.Symlink(outside, filepath.Join(root, "linked.txt")); err != nil { t.Fatal(err) }
 	}
 	files, err := newSecurityTestService(root).ListFiles("")
 	if err != nil { t.Fatal(err) }
