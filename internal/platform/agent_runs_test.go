@@ -3,6 +3,7 @@ package platform
 import (
  "os"
  "path/filepath"
+ "runtime"
  "strings"
  "testing"
 )
@@ -20,8 +21,10 @@ func TestAgentRunStorePersistsLifecycleWithoutPromptOrToolPayloads(t *testing.T)
 	data,err:=os.ReadFile(filepath.Join(root,".aicli","agent-runs.json"));if err!=nil {t.Fatal(err)}
 	if string(data)=="" {t.Fatal("empty agent run journal")}
 	for _,forbidden:=range []string{"prompt","arguments","tool_result","api_key"} {if strings.Contains(string(data),forbidden){t.Fatalf("journal unexpectedly contains %q",forbidden)}}
-	info,err:=os.Stat(filepath.Join(root,".aicli","agent-runs.json"));if err!=nil {t.Fatal(err)}
-	if info.Mode().Perm()!=0600 {t.Fatalf("journal permissions = %o, want 600",info.Mode().Perm())}
+	if runtime.GOOS!="windows" {
+		info,err:=os.Stat(filepath.Join(root,".aicli","agent-runs.json"));if err!=nil {t.Fatal(err)}
+		if info.Mode().Perm()!=0600 {t.Fatalf("journal permissions = %o, want 600",info.Mode().Perm())}
+	}
 }
 
 func TestAgentRunStoreMarksRunningRunsInterruptedOnRestart(t *testing.T) {
