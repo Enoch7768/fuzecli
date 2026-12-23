@@ -45,3 +45,12 @@ func TestAgentRunStoreRejectsSymlinkState(t *testing.T) {
 	store:=NewAgentRunStore(root)
 	if _,err:=store.Start("p","m");err==nil {t.Fatal("expected symlinked agent run state to be rejected")}
 }
+
+func TestAgentRunStoreFinishesCancelledRun(t *testing.T) {
+	root:=t.TempDir()
+	store:=NewAgentRunStore(root)
+	run,err:=store.Start("provider","model");if err!=nil {t.Fatal(err)}
+	if err=store.Finish(run.ID,AgentRunCancelled,2,1,[]string{"src/main.go"});err!=nil {t.Fatal(err)}
+	got,ok:=store.Get(run.ID)
+	if !ok||got.Status!=AgentRunCancelled||got.Phase!="cancelled" {t.Fatalf("cancelled run not persisted: %+v",got)}
+}
