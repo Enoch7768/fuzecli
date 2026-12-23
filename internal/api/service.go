@@ -623,6 +623,11 @@ func (s *Service) StartBackgroundJob(ctx context.Context, req ChatRequest) (plat
 	return job, nil
 }
 
+func (s *Service) CancelJob(id string) bool {
+	if s == nil || s.App == nil || s.App.Platform == nil { return false }
+	return s.App.Platform.Jobs.Cancel(id)
+}
+
 func (s *Service) Job(id string) (platform.BackgroundJob, bool) {
 	if s == nil || s.App == nil || s.App.Platform == nil { return platform.BackgroundJob{}, false }
 	return s.App.Platform.Jobs.Get(id)
