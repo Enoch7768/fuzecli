@@ -95,15 +95,7 @@ func (s *Server) agentRun(w http.ResponseWriter, r *http.Request) {
 		if required {if !consumeToolApproval(approved,def.Name,raw)&&!(def.Name=="workspace.apply_edits"&&len(deletions)>0&&toolRequestContainsOnlyDeletes(raw)){pendingApprovals=appendPendingToolApproval(pendingApprovals,def.Name,raw);return fmt.Errorf("explicit user approval required for this exact %s call",def.Name)}}
 		return nil
 	})
-	written:=[]string{}
-	for _,toolResult:=range result.ToolResults{
-		if toolResult.Status!=agent.ToolResultSuccess||toolResult.Name!="workspace.apply_edits"{continue}
-		var applied struct{Changed []string `json:"changed"`;Applied bool `json:"applied"`}
-		if json.Unmarshal(toolResult.Result,&applied)==nil&&applied.Applied{written=append(written,applied.Changed...)}
-	}
-	if len(written)>0{
-		seen:=map[string]bool{};unique:=written[:0];for _,filePath:=range written{if !seen[filePath]{seen[filePath]=true;unique=append(unique,filePath)}};written=unique
-	}
+	written:=collectAppliedWorkspaceFiles(result.ToolResults)
 	warnings:=[]string{}
 	if len(written)>0{
 		if a.Repository!=nil{if refreshErr:=a.Repository.Refresh();refreshErr!=nil{warnings=append(warnings,"Repository index refresh failed: "+refreshErr.Error())}}
@@ -240,4 +232,25 @@ func toolRequestContainsOnlyDeletes(raw json.RawMessage) bool {
 	if json.Unmarshal(raw, &request) != nil || len(request.Files) == 0 { return false }
 	for _, file := range request.Files { if file.Action != "delete" { return false } }
 	return true
+}
+
+
+// collectAppliedWorkspaceFiles retains evidence of edits even if a later model
+// step fails or pauses for approval. A failed overall run may still have made
+// successful, durable changes that must be reflected in workspace metadata.
+func collectAppliedWorkspaceFiles(results []agent.ToolResult) []string {
+	seen:=map[string]bool{}
+	written:=[]string{}
+	for _,toolResult:=range results {
+		if toolResult.Status!=agent.ToolResultSuccess || toolResult.Name!="workspace.apply_edits" { continue }
+		var applied struct {
+			Changed []string `json:"changed"`
+			Applied bool `json:"applied"`
+		}
+		if json.Unmarshal(toolResult.Result,&applied)!=nil || !applied.Applied { continue }
+		for _,filePath:=range applied.Changed {
+			if filePath!="" && !seen[filePath] { seen[filePath]=true;written=append(written,filePath) }
+		}
+	}
+	return written
 }
