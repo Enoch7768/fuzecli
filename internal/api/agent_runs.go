@@ -18,11 +18,26 @@ func (s *Server) agentRuns(w http.ResponseWriter,r *http.Request) {
 	id:=strings.TrimSpace(r.URL.Query().Get("id"))
 	if r.Method==http.MethodDelete {
 		if id=="" { writeError(w,http.StatusBadRequest,"agent run id is required");return }
-		run,ok:=store.Get(id);if !ok {writeError(w,http.StatusNotFound,"agent run not found");return}
-		if run.Status!=platform.AgentRunRunning {writeError(w,http.StatusConflict,"agent run is not active");return}
-		s.agentRunsMu.Lock();cancel:=s.agentRunCancels[id];s.agentRunsMu.Unlock()
-		if cancel==nil {writeError(w,http.StatusConflict,"agent run cannot be cancelled because it is no longer attached to this server process");return}
+		s.agentRunsMu.Lock()
+		run,ok:=store.Get(id)
+		if !ok {
+			s.agentRunsMu.Unlock()
+			writeError(w,http.StatusNotFound,"agent run not found")
+			return
+		}
+		if run.Status!=platform.AgentRunRunning {
+			s.agentRunsMu.Unlock()
+			writeError(w,http.StatusConflict,"agent run is not active")
+			return
+		}
+		cancel:=s.agentRunCancels[id]
+		if cancel==nil {
+			s.agentRunsMu.Unlock()
+			writeError(w,http.StatusConflict,"agent run cannot be cancelled because it is no longer attached to this server process")
+			return
+		}
 		cancel()
+		s.agentRunsMu.Unlock()
 		writeJSON(w,http.StatusAccepted,map[string]any{"ok":true,"run_id":id,"status":"cancellation_requested"})
 		return
 	}
