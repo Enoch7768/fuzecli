@@ -213,7 +213,7 @@ func (s *Service) Chat(ctx context.Context, req ChatRequest) (ChatResponse, erro
 				for _, file := range parsed.Plan.Files { paths = append(paths, file.Path) }
 				vr, verifyErr := verify.Detect(s.App.Store.Root, paths)
 				if verifyErr != nil { return agent.VerificationResult{Passed:false, Output:verifyErr.Error()} }
-				return agent.VerificationResult{Passed:vr.Passed, Output:vr.Output}
+				return agent.VerificationResult{Passed:vr.Passed, Skipped:vr.Skipped, Output:vr.Output}
 			})
 			if executeErr != nil && strings.Contains(executeErr.Error(), "rollback failed:") {
 				s.emitEvent(StudioEvent{RequestID:requestID, Type:"apply.failed", Phase:"rollback", Message:executeErr.Error()})
@@ -229,6 +229,11 @@ func (s *Service) Chat(ctx context.Context, req ChatRequest) (ChatResponse, erro
 			if verification.Passed {
 				written = verification.Changed
 				s.emitEvent(StudioEvent{RequestID:requestID, Type:"verification.completed", Phase:"verification", Message:"Verification passed; workspace changes committed", Percent:86})
+				break
+			}
+			if verification.Skipped {
+				written = verification.Changed
+				s.emitEvent(StudioEvent{RequestID:requestID, Type:"verification.skipped", Phase:"verification", Message:verification.Output+" Changes were applied but remain unverified; run the appropriate checks manually.", Percent:86})
 				break
 			}
 			diagnostic := strings.TrimSpace(verification.Output)
