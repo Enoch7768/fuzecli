@@ -22,6 +22,7 @@ const (
 	AgentRunFailed AgentRunStatus = "failed"
 	AgentRunAwaitingApproval AgentRunStatus = "awaiting_approval"
 	AgentRunInterrupted AgentRunStatus = "interrupted"
+	AgentRunCancelled AgentRunStatus = "cancelled"
 )
 
 type AgentRun struct {
@@ -128,12 +129,12 @@ func (s *AgentRunStore) Progress(id, phase, message string, steps, calls int) er
 
 func (s *AgentRunStore) Finish(id string,status AgentRunStatus,steps,calls int,files []string) error {
 	if s==nil{return errors.New("agent run store is nil")}
-	if status!=AgentRunSucceeded && status!=AgentRunFailed && status!=AgentRunAwaitingApproval{return errors.New("invalid terminal agent run status")}
+	if status!=AgentRunSucceeded && status!=AgentRunFailed && status!=AgentRunAwaitingApproval && status!=AgentRunCancelled{return errors.New("invalid terminal agent run status")}
 	s.mu.Lock();defer s.mu.Unlock()
 	run:=s.runs[id];if run==nil{return errors.New("agent run not found")}
 	if run.Status!=AgentRunRunning{return errors.New("agent run is no longer active")}
 	run.Status=status;run.Steps=steps;run.ToolCalls=calls;run.ChangedFiles=append([]string(nil),files...);run.UpdatedAt=time.Now().UTC();now:=run.UpdatedAt;run.FinishedAt=&now
-	if status==AgentRunSucceeded{run.Phase="complete"}else if status==AgentRunAwaitingApproval{run.Phase="approval"}else{run.Phase="failed"}
+	if status==AgentRunSucceeded{run.Phase="complete"}else if status==AgentRunAwaitingApproval{run.Phase="approval"}else if status==AgentRunCancelled{run.Phase="cancelled"}else{run.Phase="failed"}
 	return s.persistLocked()
 }
 
