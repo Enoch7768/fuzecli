@@ -503,7 +503,10 @@ func (rt ToolRuntime) checkpoint(a map[string]any)(any,error){
 	summary:=stringArg(a,"summary");verification:=stringArg(a,"verification")
 	if containsCredentialLikeText(summary)||containsCredentialLikeText(verification){return nil,errors.New("checkpoint appears to contain credential-like text; remove secrets before saving")}
 	data:=map[string]any{"task_id":id,"summary":summary,"completed":a["completed"],"pending":a["pending"],"files_touched":a["files_touched"],"verification":verification,"saved_at":time.Now().UTC()}
-	b,e:=json.MarshalIndent(data,"","  ");if e!=nil{return nil,e};target:=filepath.Join(dir,id+".json");tmp:=target+".tmp";if e=os.WriteFile(tmp,b,0600);e!=nil{return nil,e};if e=os.Rename(tmp,target);e!=nil{_ = os.Remove(tmp);return nil,e};return map[string]any{"saved":true,"task_id":id,"path":filepath.ToSlash(filepath.Join(".aicli","checkpoints",id+".json"))},nil
+	b,e:=json.MarshalIndent(data,"","  ");if e!=nil{return nil,e};target:=filepath.Join(dir,id+".json")
+	file,e:=os.CreateTemp(dir,"."+id+"-*.tmp");if e!=nil{return nil,e};tmp:=file.Name();defer os.Remove(tmp)
+	if e=file.Chmod(0600);e!=nil{_ = file.Close();return nil,e};if _,e=file.Write(b);e!=nil{_ = file.Close();return nil,e};if e=file.Sync();e!=nil{_ = file.Close();return nil,e};if e=file.Close();e!=nil{return nil,e}
+	if e=os.Rename(tmp,target);e!=nil{return nil,e};return map[string]any{"saved":true,"task_id":id,"path":filepath.ToSlash(filepath.Join(".aicli","checkpoints",id+".json"))},nil
 }
 
 func intArg(a map[string]any,key string,def int)int{v,ok:=a[key];if !ok{return def};switch n:=v.(type){case json.Number:i,e:=strconv.Atoi(n.String());if e==nil{return i};case float64:return int(n)};return def}
