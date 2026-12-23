@@ -40,3 +40,27 @@ func TestAgentRunsEndpointRejectsMissingAndFinishedCancellation(t *testing.T) {
 	rec=httptest.NewRecorder();server.agentRuns(rec,req)
 	if rec.Code!=http.StatusConflict {t.Fatalf("finished run cancellation status = %d",rec.Code)}
 }
+
+func TestAgentRunFallbackStoreIsSharedByServer(t *testing.T) {
+	root := t.TempDir()
+	store, err := workspace.Open(root)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer store.Close()
+
+	server := NewServer(NewService(&app.App{Store: store}), "test-token")
+	first := server.agentRunStore()
+	second := server.agentRunStore()
+	if first == nil || first != second {
+		t.Fatal("fallback agent run store was not shared by the server")
+	}
+	run, err := first.Start("provider", "model")
+	if err != nil {
+		t.Fatal(err)
+	}
+	loaded, ok := second.Get(run.ID)
+	if !ok || loaded.Status != platform.AgentRunRunning {
+		t.Fatalf("shared fallback store did not retain active run: %+v, found=%v", loaded, ok)
+	}
+}
