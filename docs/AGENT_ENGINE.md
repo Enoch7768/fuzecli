@@ -113,3 +113,12 @@ Provider-specific behavior remains behind the common provider contract.
 ## Studio and terminal
 
 Studio and terminal generation both use the same structured response contract and workspace-aware generation engine. Their presentation layers remain different: Studio exposes a conversational UI, while terminal preserves a keyboard-first workflow.
+
+
+## Durable run tracking and cancellation
+
+Each API agent request receives a durable run ID. FuzeCLI stores the run lifecycle, current phase, bounded progress history, step and tool-call counts, timestamps, and successfully changed file paths in the workspace's private `.aicli/agent-runs.json` journal. Prompts, conversation messages, tool arguments, and raw tool results are deliberately excluded.
+
+Authenticated API clients can list or inspect run records with `GET /v1/agent/runs` and `GET /v1/agent/runs?id=RUN_ID`. Active runs can be cancelled with `DELETE /v1/agent/runs?id=RUN_ID`; cancellation is propagated through the execution context and recorded as `cancelled` when the run exits.
+
+On startup, a run left in `running` state is marked `interrupted` and is never replayed automatically. This is intentional: a process may have stopped after a tool changed files or performed another external side effect. The current journal is durable observability and safe interruption detection, not a resumable model checkpoint. Mid-run resume, replay-safe tool ledgers, and persisted approval continuation remain unimplemented.
