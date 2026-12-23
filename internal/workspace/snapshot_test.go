@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"runtime"
 	"strings"
 	"testing"
 )
@@ -59,7 +60,9 @@ func TestCreateAndRestoreSnapshotRoundTrip(t *testing.T) {
 	if string(data) != "original" { t.Fatalf("restored content = %q", data) }
 	info, err := os.Stat(file)
 	if err != nil { t.Fatal(err) }
-	if info.Mode().Perm() != 0640 { t.Fatalf("restored mode = %o, want 640", info.Mode().Perm()) }
+	if runtime.GOOS != "windows" && info.Mode().Perm() != 0640 {
+		t.Fatalf("restored mode = %o, want 640", info.Mode().Perm())
+	}
 }
 
 func TestCreateSnapshotRejectsSymlinkedFilesAndParents(t *testing.T) {
