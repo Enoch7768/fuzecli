@@ -38,6 +38,18 @@ var hardBlockedPatterns = []string{
 	"secrets.json",
 	"secrets.yaml",
 	"secrets.yml",
+	"credentials",
+	".aws",
+	".aws/credentials",
+	".docker",
+	".docker/config.json",
+	".kube",
+	".kube/config",
+	".config/gcloud/application_default_credentials.json",
+	"service-account*.json",
+	"*-service-account*.json",
+	"*.tfstate",
+	"*.tfstate.backup",
 }
 
 func LoadIgnorePolicy(root string) (IgnorePolicy, error) {
