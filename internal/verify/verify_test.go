@@ -55,7 +55,7 @@ func TestDetectGoProject(t *testing.T) {
 
 func TestDetectNodeProjectWithoutLockfile(t *testing.T) {
 	root := t.TempDir()
-	if err := os.WriteFile(filepath.Join(root, "package.json"), []byte("{\"scripts\":{}}"), 0600); err != nil { t.Fatal(err) }
+	if err := os.WriteFile(filepath.Join(root, "package.json"), []byte("{}"), 0600); err != nil {
 		t.Fatal(err)
 	}
 	result, err := Detect(root, nil)
@@ -66,7 +66,6 @@ func TestDetectNodeProjectWithoutLockfile(t *testing.T) {
 		t.Fatalf("expected an explicit skipped result, got: %+v", result)
 	}
 }
-
 func TestLintPHPUsesTouchedFiles(t *testing.T) {
 	if _, err := exec.LookPath("php"); err != nil {
 		t.Skip("PHP runtime is not installed on this runner")
@@ -162,15 +161,20 @@ func TestDetectUnsupportedProjectIsSkippedNotPassed(t *testing.T) {
 
 func TestDetectNodeProjectWithoutChecksIsSkipped(t *testing.T) {
 	root := t.TempDir()
-	if err := os.WriteFile(filepath.Join(root, "package.json"), []byte("{\\"scripts\\":{}}"), 0600); err != nil { t.Fatal(err) }
-	if err := os.WriteFile(filepath.Join(root, "package-lock.json"), []byte("{}"), 0600); err != nil { t.Fatal(err) }
+	if err := os.WriteFile(filepath.Join(root, "package.json"), []byte("{\"scripts\":{}}"), 0600); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(root, "package-lock.json"), []byte("{}"), 0600); err != nil {
+		t.Fatal(err)
+	}
 	result, err := Detect(root, nil)
-	if err != nil { t.Fatal(err) }
+	if err != nil {
+		t.Fatal(err)
+	}
 	if result.Passed || !result.Skipped {
 		t.Fatalf("project without test/typecheck scripts must be skipped: %+v", result)
 	}
 }
-
 func TestLintPHPWithoutTouchedPHPFilesIsSkipped(t *testing.T) {
 	result, err := lintPHP(t.TempDir(), []string{"README.md"})
 	if err != nil { t.Fatal(err) }
