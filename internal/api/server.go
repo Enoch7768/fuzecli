@@ -92,7 +92,7 @@ func (s *Server) Handler() http.Handler {
 	mux.HandleFunc("/v1/browser/inspect", s.browserInspect)
 	mux.HandleFunc("/v1/review", s.review)
 	mux.HandleFunc("/v1/proof", s.proof)
-	return s.securityHeaders(s.origin(s.auth(requestContext(s.rateLimit(mux)))))
+	return s.securityHeaders(s.origin(requestContext(s.rateLimit(s.auth(mux)))))
 }
 
 func (s *Server) ListenAndServe(addr string) error {
