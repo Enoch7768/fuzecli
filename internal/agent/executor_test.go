@@ -143,3 +143,21 @@ func TestExecutorRollsBackWhenVerificationPanics(t *testing.T) {
 		t.Fatalf("rollback did not remove created file")
 	}
 }
+
+
+func TestExecutorPreservesExplicitSkippedVerification(t *testing.T) {
+	root := t.TempDir()
+	plan := generation.Plan{Files: []generation.FileChange{
+		{Path: "README.md", Content: "updated", Action: "create"},
+	}}
+	result, err := (Executor{Root: root}).Execute(plan, func() VerificationResult {
+		return VerificationResult{Skipped: true, Output: "No supported verifier is available."}
+	})
+	if err != nil { t.Fatal(err) }
+	if result.Passed || !result.Skipped {
+		t.Fatalf("skipped verification must remain distinguishable from a pass: %+v", result)
+	}
+	if data, err := os.ReadFile(filepath.Join(root, "README.md")); err != nil || string(data) != "updated" {
+		t.Fatalf("expected edit to remain applied but unverified; data=%q err=%v", data, err)
+	}
+}
