@@ -228,10 +228,14 @@ func (s *Store) SaveState(st State) error {
 	if err != nil {
 		return err
 	}
-	tmp := p + ".tmp"
-	if err := os.WriteFile(tmp, b, 0600); err != nil {
-		return err
-	}
+	file, err := os.CreateTemp(filepath.Dir(p), ".state-*.tmp")
+	if err != nil { return err }
+	tmp := file.Name()
+	defer os.Remove(tmp)
+	if err := file.Chmod(0600); err != nil { _ = file.Close(); return err }
+	if _, err := file.Write(b); err != nil { _ = file.Close(); return err }
+	if err := file.Sync(); err != nil { _ = file.Close(); return err }
+	if err := file.Close(); err != nil { return err }
 	return os.Rename(tmp, p)
 }
 
