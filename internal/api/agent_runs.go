@@ -10,7 +10,7 @@ import (
 func (s *Server) agentRuns(w http.ResponseWriter,r *http.Request) {
 	if r.Method!=http.MethodGet && r.Method!=http.MethodDelete { writeError(w,http.StatusMethodNotAllowed,"method not allowed");return }
 	if s==nil||s.service==nil||s.service.App==nil||s.service.App.Store==nil {writeError(w,http.StatusServiceUnavailable,"workspace is not initialized");return}
-	store := s.agentRunStore()
+	store := s.getAgentRunStore()
 	if store == nil {
 		writeError(w, http.StatusServiceUnavailable, "durable agent run storage is unavailable")
 		return
