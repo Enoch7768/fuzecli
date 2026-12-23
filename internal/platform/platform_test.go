@@ -88,6 +88,13 @@ func TestJobRunnerReturnsIndependentSnapshot(t *testing.T) {
 		t.Fatalf("start snapshot changed after return: %q", job.Status)
 	}
 	close(release)
+	deadline:=time.Now().Add(time.Second)
+	for time.Now().Before(deadline) {
+		finished,exists:=runner.Get(job.ID)
+		if exists && finished.Status==JobSucceeded { return }
+		time.Sleep(10*time.Millisecond)
+	}
+	t.Fatal("original worker did not finish after release")
 }
 
 func TestProof(t *testing.T) {
