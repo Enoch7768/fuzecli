@@ -40,6 +40,8 @@ type Server struct {
 	githubAuthError   string
 	agentRunsMu sync.Mutex
 	agentRunCancels map[string]context.CancelFunc
+	agentRunStoreMu sync.Mutex
+	agentRunStore *platform.AgentRunStore
 }
 
 func NewServer(service *Service, token string) *Server {
@@ -56,6 +58,26 @@ func NewServer(service *Service, token string) *Server {
 		chatSlots: make(chan struct{}, 4),
 		agentRunCancels: make(map[string]context.CancelFunc),
 	}
+}
+
+
+// agentRunStore returns one process-wide fallback store when the platform did
+// not provide its shared instance. Constructing a store per request would let
+// concurrent requests overwrite each other's journals and could mark another
+// in-process run as interrupted while loading the same file.
+func (s *Server) agentRunStore() *platform.AgentRunStore {
+	if s == nil || s.service == nil || s.service.App == nil || s.service.App.Store == nil {
+		return nil
+	}
+	if s.service.App.Platform != nil && s.service.App.Platform.AgentRuns != nil {
+		return s.service.App.Platform.AgentRuns
+	}
+	s.agentRunStoreMu.Lock()
+	defer s.agentRunStoreMu.Unlock()
+	if s.agentRunStore == nil {
+		s.agentRunStore = platform.NewAgentRunStore(s.service.App.Store.Root)
+	}
+	return s.agentRunStore
 }
 
 func (s *Server) Handler() http.Handler {
