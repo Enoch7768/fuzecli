@@ -82,7 +82,11 @@ func (s *Server) agentRun(w http.ResponseWriter, r *http.Request) {
 	requestID:=strings.TrimSpace(req.RequestID);if requestID==""{requestID=fmt.Sprintf("agent-%d",time.Now().UnixNano())}
 	s.service.emitEvent(StudioEvent{RequestID:requestID,Type:"session.started",Phase:"preparing",Message:"Preparing agent and workspace tools",Percent:3})
 	s.service.emitEvent(StudioEvent{RequestID:requestID,Type:"generation.started",Phase:"generation",Message:"Running tool-enabled agent",Provider:providerName,Model:model,Percent:15})
-	runner:=agent.Runner{Sender:a.Registry,Tools:a.AgentTools}
+	runner:=agent.Runner{Sender:a.Registry,Tools:a.AgentTools,OnEvent:func(event agent.AgentEvent){
+		percent:=15
+		if event.Step>0 { percent=15+(event.Step*65)/agent.DefaultMaxAgentSteps; if percent>85 { percent=85 } }
+		s.service.emitEvent(StudioEvent{RequestID:requestID,Type:"agent.progress",Phase:event.Phase,Message:event.Message,Provider:providerName,Model:model,Percent:percent})
+	}}
 	result,err:=runner.Run(r.Context(),providerName,messages,provider.RequestOptions{Model:model,Temperature:0.2,MaxTokens:16000,BillingMode:req.BillingMode,RequestID:requestID},func(ctx context.Context,def agent.ToolDefinition,raw json.RawMessage)error{
 		deletions:=toolDeletionPaths(def.Name,raw)
 		missing:=consumeWorkspaceDeletionApprovals(approvedDeletions,deletions)
