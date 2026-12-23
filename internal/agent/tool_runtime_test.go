@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"os"
 	"path/filepath"
+	"runtime"
 	"strings"
 	"testing"
 
@@ -73,4 +74,33 @@ func TestAgentToolCapabilitiesEnableAllThreeTierPrerequisites(t *testing.T) {
 	if capabilities.Allows(security.DeleteFile) {
 		t.Fatal("delete capability must remain request-scoped and require explicit path approval")
 	}
+}
+
+
+func TestCheckpointRejectsEmptyTaskID(t *testing.T) {
+	_, err := (ToolRuntime{Root: t.TempDir()}).checkpoint(map[string]any{"task_id": ""})
+	if err == nil || !strings.Contains(err.Error(), "non-empty") {
+		t.Fatalf("empty checkpoint task ID should be rejected, got %v", err)
+	}
+}
+
+func TestCheckpointDoesNotFollowPredictableTemporarySymlink(t *testing.T) {
+	if runtime.GOOS == "windows" {
+		t.Skip("creating symlinks may require elevated privileges on Windows")
+	}
+	root := t.TempDir()
+	outside := filepath.Join(t.TempDir(), "outside.json")
+	if err := os.WriteFile(outside, []byte("keep-secret"), 0600); err != nil { t.Fatal(err) }
+	dir := filepath.Join(root, ".aicli", "checkpoints")
+	if err := os.MkdirAll(dir, 0700); err != nil { t.Fatal(err) }
+	if err := os.Symlink(outside, filepath.Join(dir, "task-1.json.tmp")); err != nil { t.Skipf("symlink unavailable: %v", err) }
+	result, err := (ToolRuntime{Root: root}).checkpoint(map[string]any{"task_id":"task-1", "summary":"safe checkpoint"})
+	if err != nil { t.Fatal(err) }
+	if result == nil { t.Fatal("expected checkpoint result") }
+	data, err := os.ReadFile(outside)
+	if err != nil { t.Fatal(err) }
+	if string(data) != "keep-secret" { t.Fatalf("outside symlink target changed: %q", data) }
+	data, err = os.ReadFile(filepath.Join(dir, "task-1.json"))
+	if err != nil { t.Fatal(err) }
+	if !strings.Contains(string(data), "safe checkpoint") { t.Fatalf("checkpoint content missing: %s", data) }
 }
