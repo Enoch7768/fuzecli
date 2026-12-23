@@ -500,7 +500,7 @@ func (rt ToolRuntime) contextGet(a map[string]any)(any,error){
 	}
 }
 func (rt ToolRuntime) checkpoint(a map[string]any)(any,error){
-	id:=stringArg(a,"task_id");if strings.ContainsAny(id,"/\\")||id=="."||id==".."{return nil,errors.New("task_id must be a simple identifier")}
+	id:=stringArg(a,"task_id");if id==""||strings.ContainsAny(id,"/\\")||id=="."||id==".."{return nil,errors.New("task_id must be a non-empty simple identifier")}
 	dir:=filepath.Join(rt.Root,".aicli","checkpoints");if e:=os.MkdirAll(dir,0700);e!=nil{return nil,e}
 	summary:=stringArg(a,"summary");verification:=stringArg(a,"verification")
 	if containsCredentialLikeText(summary)||containsCredentialLikeText(verification){return nil,errors.New("checkpoint appears to contain credential-like text; remove secrets before saving")}
