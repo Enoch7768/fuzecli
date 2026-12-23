@@ -81,6 +81,11 @@ func requestLimitForPath(path string, method string) (int, time.Duration) {
 
 func (s *Server) rateLimit(next http.Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		// Static UI resources should not consume API request budgets.
+		if r.URL.Path == "/" || strings.HasPrefix(r.URL.Path, "/assets/") {
+			next.ServeHTTP(w, r)
+			return
+		}
 		if s.limiter == nil {
 			s.limiter = newRequestLimiter()
 		}
