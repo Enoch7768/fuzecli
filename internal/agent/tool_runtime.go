@@ -287,7 +287,9 @@ func (rt ToolRuntime) applyEdits(ctx context.Context,raw json.RawMessage,a map[s
 	if err!=nil{return map[string]any{"applied":false,"changed":result.Changed,"verification":result.Output},err}
 	if verifyRequested&&!verifierAvailable{result.Output="Verification skipped: no supported project manifest was found."}
 	if rt.Index!=nil{_ = rt.Index.Refresh()};if rt.Store!=nil{_ = rt.Store.MarkTouched(result.Changed);_ = rt.Store.RefreshHashes(result.Changed)}
-	return map[string]any{"applied":true,"changed":result.Changed,"verified":verifyRequested&&verifierAvailable,"verification":result.Output},nil
+	verificationStatus:="not_requested"
+	if verifyRequested { verificationStatus="skipped"; if verifierAvailable { if result.Skipped { verificationStatus="skipped" } else if result.Passed { verificationStatus="passed" } else { verificationStatus="failed" } } }
+	return map[string]any{"applied":true,"changed":result.Changed,"verified":verificationStatus=="passed","verification_status":verificationStatus,"verification":result.Output},nil
 }
 
 func (rt ToolRuntime) projectHealth(a map[string]any)(any,error){
