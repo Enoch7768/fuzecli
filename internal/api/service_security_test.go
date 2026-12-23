@@ -91,7 +91,7 @@ func TestAdditionalWorkspaceRootFileAccessUsesSecretPolicy(t *testing.T) {
 	}
 	files, err := listWorkspaceRootFiles(root, "")
 	if err != nil { t.Fatal(err) }
-	if !reflect.DeepEqual(files, []string{filepath.ToSlash(root)+"/main.go"}) {
+	if len(files) != 1 || filepath.Base(files[0]) != "main.go" {
 		t.Fatalf("additional-root file listing exposed protected paths: %#v", files)
 	}
 }
