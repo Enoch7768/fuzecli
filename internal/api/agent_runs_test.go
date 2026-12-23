@@ -4,7 +4,6 @@ import (
 	"context"
 	"net/http"
 	"net/http/httptest"
-	"path/filepath"
 	"testing"
 
 	"github.com/Enoch7768/fuzecli/internal/app"
@@ -40,5 +39,4 @@ func TestAgentRunsEndpointRejectsMissingAndFinishedCancellation(t *testing.T) {
 	req=httptest.NewRequest(http.MethodDelete,"/v1/agent/runs?id="+run.ID,nil)
 	rec=httptest.NewRecorder();server.agentRuns(rec,req)
 	if rec.Code!=http.StatusConflict {t.Fatalf("finished run cancellation status = %d",rec.Code)}
-	_ = filepath.Separator
 }
