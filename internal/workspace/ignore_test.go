@@ -20,6 +20,12 @@ func TestIgnorePolicyBlocksSecrets(t *testing.T) {
 		"keys/id_ed25519",
 		"credentials.json",
 		"nested/secrets.yml",
+		".aws/credentials",
+		"project/.docker/config.json",
+		".kube/config",
+		".config/gcloud/application_default_credentials.json",
+		"service-account-prod.json",
+		"terraform.tfstate",
 	}
 	for _, path := range blocked {
 		if !policy.Ignored(path) {
