@@ -120,19 +120,19 @@ func (s *Server) agentRun(w http.ResponseWriter, r *http.Request) {
 		if hashErr:=a.Store.RefreshHashes(written);hashErr!=nil{warnings=append(warnings,"Could not refresh workspace file hashes: "+hashErr.Error())}
 	}
 	if len(pendingApprovals)>0||len(pendingDeletions)>0 {
-		if finishErr:=runStore.Finish(durableRun.ID,platform.AgentRunAwaitingApproval,result.Steps,result.ToolCalls,written);finishErr!=nil { warnings=append(warnings,"Could not persist agent run status: "+finishErr.Error()) }
+		if finishErr:=s.finishAgentRun(runStore, durableRun.ID,platform.AgentRunAwaitingApproval,result.Steps,result.ToolCalls,written);finishErr!=nil { warnings=append(warnings,"Could not persist agent run status: "+finishErr.Error()) }
 		writeJSON(w,http.StatusOK,agentRunResponse{RunID:durableRun.ID,Content:"This task needs your approval before FuzeCLI can continue.",Steps:result.Steps,ToolCalls:result.ToolCalls,Provider:providerName,Model:model,WrittenFiles:written,Applied:len(written)>0,PendingApprovals:pendingApprovals,PendingDeletions:uniqueStrings(pendingDeletions),Warnings:warnings})
 		return
 	}
 	if err!=nil{
 		terminalStatus:=platform.AgentRunFailed
 		if errors.Is(err,context.Canceled) { terminalStatus=platform.AgentRunCancelled }
-		if finishErr:=runStore.Finish(durableRun.ID,terminalStatus,result.Steps,result.ToolCalls,written);finishErr!=nil { warnings=append(warnings,"Could not persist agent run status: "+finishErr.Error()) }
+		if finishErr:=s.finishAgentRun(runStore, durableRun.ID,terminalStatus,result.Steps,result.ToolCalls,written);finishErr!=nil { warnings=append(warnings,"Could not persist agent run status: "+finishErr.Error()) }
 		status:=http.StatusBadGateway;if errors.Is(err,context.Canceled)||errors.Is(err,context.DeadlineExceeded){status=http.StatusRequestTimeout}
 		s.service.emitEvent(StudioEvent{RequestID:requestID,Type:"generation.failed",Phase:"agent",Message:err.Error(),Provider:providerName,Model:model})
 		writeJSON(w,status,map[string]any{"run_id":durableRun.ID,"error":err.Error(),"steps":result.Steps,"tool_calls":result.ToolCalls,"written_files":written,"applied":len(written)>0,"warnings":warnings});return
 	}
-	if finishErr:=runStore.Finish(durableRun.ID,platform.AgentRunSucceeded,result.Steps,result.ToolCalls,written);finishErr!=nil { warnings=append(warnings,"Could not persist completed agent run: "+finishErr.Error()) }
+	if finishErr:=s.finishAgentRun(runStore, durableRun.ID,platform.AgentRunSucceeded,result.Steps,result.ToolCalls,written);finishErr!=nil { warnings=append(warnings,"Could not persist completed agent run: "+finishErr.Error()) }
 	if historyErr:=a.Store.AddMessage(provider.Message{Role:"user",Content:req.Prompt});historyErr!=nil{warnings=append(warnings,"Could not persist user message: "+historyErr.Error())}
 	if historyErr:=a.Store.AddMessage(provider.Message{Role:"assistant",Content:result.Response});historyErr!=nil{warnings=append(warnings,"Could not persist assistant response: "+historyErr.Error())}
 	completionMessage:="Agent finished"
