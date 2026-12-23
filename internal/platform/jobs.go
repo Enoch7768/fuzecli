@@ -17,12 +17,13 @@ import (
 type JobRunner struct {
 	mu sync.RWMutex
 	jobs map[string]*BackgroundJob
+	cancels map[string]context.CancelFunc
 	persistPath string
 	initErr error
 }
 
 func NewJobRunner() *JobRunner {
-	return &JobRunner{jobs: map[string]*BackgroundJob{}}
+	return &JobRunner{jobs: map[string]*BackgroundJob{}, cancels: map[string]context.CancelFunc{}}
 }
 
 // NewJobRunnerAt persists job state in the workspace's private .aicli directory.
@@ -96,6 +97,7 @@ func (r *JobRunner) Start(ctx context.Context, prompt string, work func(context.
 		return BackgroundJob{}, errors.New("job work is required")
 	}
 	if r.initErr != nil { return BackgroundJob{}, fmt.Errorf("job persistence unavailable: %w",r.initErr) }
+	jobContext, cancel := context.WithCancel(ctx)
 	job := &BackgroundJob{
 		ID:        uuid.NewString(),
 		Prompt:    prompt,
@@ -104,7 +106,8 @@ func (r *JobRunner) Start(ctx context.Context, prompt string, work func(context.
 	}
 	r.mu.Lock()
 	r.jobs[job.ID] = job
-	if err:=r.persistLocked();err!=nil { delete(r.jobs,job.ID); r.mu.Unlock(); return BackgroundJob{},fmt.Errorf("persist queued job: %w",err) }
+	r.cancels[job.ID] = cancel
+	if err:=r.persistLocked();err!=nil { delete(r.jobs,job.ID); delete(r.cancels,job.ID); r.mu.Unlock(); cancel(); return BackgroundJob{},fmt.Errorf("persist queued job: %w",err) }
 	snapshot := cloneJob(job)
 	r.mu.Unlock()
 
@@ -114,11 +117,11 @@ func (r *JobRunner) Start(ctx context.Context, prompt string, work func(context.
 		startPersistErr:=r.persistLocked()
 		r.mu.Unlock()
 		if startPersistErr!=nil {
-			r.mu.Lock();now:=time.Now().UTC();job.Status=JobFailed;job.Error="could not persist running job state: "+startPersistErr.Error();job.FinishedAt=&now;_ = r.persistLocked();r.mu.Unlock();return
+			r.mu.Lock();now:=time.Now().UTC();job.Status=JobFailed;job.Error="could not persist running job state: "+startPersistErr.Error();job.FinishedAt=&now;delete(r.cancels,job.ID);_ = r.persistLocked();r.mu.Unlock();cancel();return
 		}
 
 		var progressPersistErr error
-		result, err := work(ctx, func(message string) {
+		result, err := work(jobContext, func(message string) {
 			r.mu.Lock()
 			job.Progress = append(job.Progress, message)
 			if persistErr:=r.persistLocked();persistErr!=nil && progressPersistErr==nil { progressPersistErr=persistErr }
@@ -128,10 +131,12 @@ func (r *JobRunner) Start(ctx context.Context, prompt string, work func(context.
 
 		r.mu.Lock()
 		defer r.mu.Unlock()
+		delete(r.cancels,job.ID)
+		defer cancel()
 		job.FinishedAt = &now
 		if progressPersistErr!=nil { job.Status=JobFailed;job.Error="could not persist job progress: "+progressPersistErr.Error();_ = r.persistLocked();return }
 		if err != nil {
-			if errors.Is(err, context.Canceled) || errors.Is(ctx.Err(), context.Canceled) {
+			if errors.Is(err, context.Canceled) || errors.Is(jobContext.Err(), context.Canceled) || errors.Is(jobContext.Err(), context.DeadlineExceeded) {
 				job.Status = JobCancelled
 			} else {
 				job.Status = JobFailed
@@ -140,7 +145,7 @@ func (r *JobRunner) Start(ctx context.Context, prompt string, work func(context.
 			_ = r.persistLocked()
 			return
 		}
-		if ctx.Err() != nil {
+		if jobContext.Err() != nil {
 			job.Status = JobCancelled
 			_ = r.persistLocked()
 			return
@@ -151,6 +156,24 @@ func (r *JobRunner) Start(ctx context.Context, prompt string, work func(context.
 	}()
 
 	return snapshot, nil
+}
+
+
+// Cancel requests cancellation of a running job. The worker owns the final
+// status transition so a cancellation request is not mistaken for completion.
+func (r *JobRunner) Cancel(id string) bool {
+	if r == nil { return false }
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	cancel,ok:=r.cancels[id]
+	if !ok { return false }
+	cancel()
+	job:=r.jobs[id]
+	if job!=nil {
+		job.Progress=append(job.Progress,"Cancellation requested")
+		_ = r.persistLocked()
+	}
+	return true
 }
 
 func (r *JobRunner) Get(id string) (BackgroundJob, bool) {
