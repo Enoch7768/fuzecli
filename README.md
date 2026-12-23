@@ -4,7 +4,7 @@
 
 ## Try it
 
-Requirements: Go 1.25+ for source builds. A provider API key is needed for hosted models; local OpenAI-compatible providers can be configured instead.
+Requirements: Go 1.27.5+ for source builds. A provider API key is needed for hosted models; local OpenAI-compatible providers can be configured instead.
 
 ```powershell
 git clone https://github.com/Enoch7768/fuzecli.git
@@ -65,7 +65,7 @@ The [FuzeAI Phase 1 audit](docs/FUZEAi_PHASE_1_AUDIT.md) defines the integration
 
 ## Build
 
-Requirements for development are Go 1.25+ and a network connection so Go can resolve modules. The SQLite driver is `modernc.org/sqlite`, and the official MCP Go SDK is used for the MCP server.
+Requirements for development are Go 1.27.5+ and a network connection so Go can resolve modules. The SQLite driver is `modernc.org/sqlite`, and the official MCP Go SDK is used for the MCP server.
 
 ```powershell
 git clone your-repository-url
