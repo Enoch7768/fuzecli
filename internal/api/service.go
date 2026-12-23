@@ -21,6 +21,7 @@ import (
 	"github.com/Enoch7768/fuzecli/internal/provider"
 	"github.com/Enoch7768/fuzecli/internal/platform"
 	"github.com/Enoch7768/fuzecli/internal/workspace"
+	"github.com/Enoch7768/fuzecli/internal/transaction"
 )
 
 const MaxAttachmentBytes = 2 << 20
@@ -330,7 +331,12 @@ func (s *Service) WriteUploadedFile(rel string, data []byte) error {
 	if err != nil { return err }
 	if err := s.validateWorkspacePath(clean); err != nil { return err }
 	if info, statErr := os.Stat(path); statErr == nil && info.IsDir() { return fmt.Errorf("%s is a directory", clean) }
-	if err := os.WriteFile(path, data, 0600); err != nil { return fmt.Errorf("write uploaded file: %w", err) }
+	tx := transaction.New()
+	if err := tx.Write(path, data, 0600); err != nil {
+		_ = tx.Rollback()
+		return fmt.Errorf("write uploaded file: %w", err)
+	}
+	tx.Commit()
 	if err := s.App.Store.MarkTouched([]string{clean}); err != nil { return err }
 	return s.App.Store.RefreshHashes([]string{clean})
 }
