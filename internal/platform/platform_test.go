@@ -271,3 +271,27 @@ func TestPersistentJobRunnerRejectsSymlinkedState(t *testing.T) {
 	runner:=NewJobRunnerAt(root)
 	if _,err:=runner.Start(context.Background(),"should fail",func(context.Context,func(string))(string,error){return "",nil});err==nil {t.Fatal("expected symlinked job state to be rejected")}
 }
+
+
+func TestJobRunnerCanCancelRunningWork(t *testing.T) {
+	runner:=NewJobRunner()
+	started:=make(chan struct{})
+	job,err:=runner.Start(context.Background(),"cancel me",func(ctx context.Context,_ func(string))(string,error){
+		close(started)
+		<-ctx.Done()
+		return "",ctx.Err()
+	})
+	if err!=nil {t.Fatal(err)}
+	<-started
+	if !runner.Cancel(job.ID) {t.Fatal("running job was not cancellable")}
+	deadline:=time.Now().Add(time.Second)
+	for time.Now().Before(deadline) {
+		got,ok:=runner.Get(job.ID)
+		if ok && got.Status==JobCancelled {
+			if runner.Cancel(job.ID) {t.Fatal("completed cancellation was accepted twice")}
+			return
+		}
+		time.Sleep(10*time.Millisecond)
+	}
+	t.Fatal("cancelled job did not reach the cancelled state")
+}
