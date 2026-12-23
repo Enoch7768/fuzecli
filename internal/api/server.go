@@ -902,6 +902,13 @@ func (s *Server) memory(w http.ResponseWriter, r *http.Request) {
 }
 
 func (s *Server) jobs(w http.ResponseWriter, r *http.Request) {
+	if r.Method == http.MethodDelete {
+		id:=strings.TrimSpace(r.URL.Query().Get("id"))
+		if id=="" { writeError(w,http.StatusBadRequest,"job id is required");return }
+		if !s.service.CancelJob(id) { writeError(w,http.StatusConflict,"job is not running or is no longer cancellable");return }
+		writeJSON(w,http.StatusAccepted,map[string]any{"id":id,"cancel_requested":true})
+		return
+	}
 	if r.Method == http.MethodGet {
 		id := strings.TrimSpace(r.URL.Query().Get("id"))
 		if id == "" {
