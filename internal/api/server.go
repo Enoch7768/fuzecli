@@ -19,6 +19,7 @@ import (
 
 	"github.com/Enoch7768/fuzecli/internal/generation"
 	"github.com/Enoch7768/fuzecli/internal/platform"
+	"github.com/Enoch7768/fuzecli/internal/workspace"
 )
 
 type Server struct {
@@ -362,6 +363,10 @@ func (s *Server) file(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 		if abs, ok := s.resolveWorkspaceRootPath(req.Path); ok {
+			if !s.workspacePathAllowed(abs) {
+				writeError(w, http.StatusForbidden, "workspace access policy blocks this path")
+				return
+			}
 			if err := os.WriteFile(abs, []byte(req.Content), 0600); err != nil {
 				writeError(w, http.StatusInternalServerError, "write file failed: "+err.Error())
 				return
@@ -386,6 +391,10 @@ func (s *Server) file(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if abs, ok := s.resolveWorkspaceRootPath(path); ok {
+		if !s.workspacePathAllowed(abs) {
+			writeError(w, http.StatusForbidden, "workspace access policy blocks this path")
+			return
+		}
 		info, err := os.Stat(abs)
 		if err != nil || info.IsDir() {
 			writeError(w, http.StatusNotFound, "file not found")
@@ -620,26 +629,61 @@ func samePath(a, b string) bool {
 }
 
 func listWorkspaceRootFiles(root, prefix string) ([]string, error) {
+	resolvedRoot, err := filepath.EvalSymlinks(root)
+	if err != nil { return nil, err }
+	root = resolvedRoot
+	policy, err := workspace.LoadIgnorePolicy(root)
+	if err != nil { return nil, fmt.Errorf("load workspace security policy: %w", err) }
 	prefix = filepath.ToSlash(strings.Trim(strings.TrimSpace(prefix), "/"))
 	files := make([]string, 0, 256)
-	err := filepath.WalkDir(root, func(path string, d os.DirEntry, err error) error {
+	err = filepath.WalkDir(root, func(path string, d os.DirEntry, err error) error {
 		if err != nil { return err }
+		if path == root { return nil }
+		rel, err := filepath.Rel(root, path)
+		if err != nil { return err }
+		rel = filepath.ToSlash(rel)
+		if isProtectedWorkspacePath(rel) || policy.Ignored(rel) || d.Type()&os.ModeSymlink != 0 {
+			if d.IsDir() { return filepath.SkipDir }
+			return nil
+		}
 		if d.IsDir() {
 			name := d.Name()
-			if name == ".git" || name == "node_modules" || name == "vendor" || name == "dist" || name == "build" || name == ".next" {
-				if path != root { return filepath.SkipDir }
+			if name == "node_modules" || name == "vendor" || name == "dist" || name == "build" || name == ".next" {
+				return filepath.SkipDir
 			}
 			return nil
 		}
-		rel, err := filepath.Rel(root, path)
-		if err != nil { return nil }
-		rel = filepath.ToSlash(rel)
 		if prefix != "" && !strings.HasPrefix(rel, prefix) { return nil }
 		files = append(files, filepath.ToSlash(root)+"/"+rel)
-		if len(files) >= 20000 { return filepath.SkipDir }
+		if len(files) >= 20000 { return filepath.SkipAll }
 		return nil
 	})
 	return files, err
+}
+
+func isProtectedWorkspacePath(rel string) bool {
+	for _, part := range strings.Split(filepath.ToSlash(filepath.Clean(rel)), "/") {
+		if part == ".git" || part == ".aicli" { return true }
+	}
+	return false
+}
+
+func (s *Server) workspacePathAllowed(abs string) bool {
+	s.rootsMu.RLock()
+	roots := append([]string(nil), s.roots...)
+	s.rootsMu.RUnlock()
+	bestRoot, bestRel := "", ""
+	for _, root := range roots {
+		rootAbs, err := filepath.Abs(root)
+		if err != nil { continue }
+		rel, err := filepath.Rel(rootAbs, abs)
+		if err != nil || rel == ".." || filepath.IsAbs(rel) || strings.HasPrefix(rel, ".."+string(os.PathSeparator)) { continue }
+		if len(rootAbs) > len(bestRoot) { bestRoot, bestRel = rootAbs, rel }
+	}
+	if bestRoot == "" || isProtectedWorkspacePath(filepath.ToSlash(bestRel)) { return false }
+	policy, err := workspace.LoadIgnorePolicy(bestRoot)
+	if err != nil { return false }
+	return !policy.Ignored(filepath.ToSlash(bestRel))
 }
 
 func (s *Server) history(w http.ResponseWriter, r *http.Request) {
