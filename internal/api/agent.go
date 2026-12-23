@@ -87,6 +87,12 @@ func (s *Server) agentRun(w http.ResponseWriter, r *http.Request) {
 	durableRun,runErr:=runStore.Start(providerName,model)
 	if runErr!=nil { writeError(w,http.StatusServiceUnavailable,"durable agent run storage is unavailable");return }
 	var journalErr error
+	runCtx,cancelRun:=context.WithCancel(r.Context())
+	s.agentRunsMu.Lock()
+	if s.agentRunCancels==nil { s.agentRunCancels=make(map[string]context.CancelFunc) }
+	s.agentRunCancels[durableRun.ID]=cancelRun
+	s.agentRunsMu.Unlock()
+	defer func(){ cancelRun(); s.agentRunsMu.Lock(); delete(s.agentRunCancels,durableRun.ID); s.agentRunsMu.Unlock() }()
 	s.service.emitEvent(StudioEvent{RequestID:requestID,Type:"session.started",Phase:"preparing",Message:"Preparing agent and workspace tools",Percent:3})
 	s.service.emitEvent(StudioEvent{RequestID:requestID,Type:"generation.started",Phase:"generation",Message:"Running tool-enabled agent",Provider:providerName,Model:model,Percent:15})
 	runner:=agent.Runner{Sender:a.Registry,Tools:a.AgentTools,OnEvent:func(event agent.AgentEvent){
@@ -95,7 +101,7 @@ func (s *Server) agentRun(w http.ResponseWriter, r *http.Request) {
 		if event.Step>0 { percent=15+(event.Step*65)/agent.DefaultMaxAgentSteps; if percent>85 { percent=85 } }
 		s.service.emitEvent(StudioEvent{RequestID:requestID,Type:"agent.progress",Phase:event.Phase,Message:event.Message,Provider:providerName,Model:model,Percent:percent})
 	}}
-	result,err:=runner.Run(r.Context(),providerName,messages,provider.RequestOptions{Model:model,Temperature:0.2,MaxTokens:16000,BillingMode:req.BillingMode,RequestID:requestID},func(ctx context.Context,def agent.ToolDefinition,raw json.RawMessage)error{
+	result,err:=runner.Run(runCtx,providerName,messages,provider.RequestOptions{Model:model,Temperature:0.2,MaxTokens:16000,BillingMode:req.BillingMode,RequestID:requestID},func(ctx context.Context,def agent.ToolDefinition,raw json.RawMessage)error{
 		deletions:=toolDeletionPaths(def.Name,raw)
 		missing:=consumeWorkspaceDeletionApprovals(approvedDeletions,deletions)
 		if len(missing)>0 {pendingDeletions=append(pendingDeletions,missing...);return fmt.Errorf("explicit FuzeCLI confirmation required before deleting: %s",strings.Join(missing,", "))}
@@ -117,7 +123,9 @@ func (s *Server) agentRun(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if err!=nil{
-		if finishErr:=runStore.Finish(durableRun.ID,platform.AgentRunFailed,result.Steps,result.ToolCalls,written);finishErr!=nil { warnings=append(warnings,"Could not persist agent run status: "+finishErr.Error()) }
+		terminalStatus:=platform.AgentRunFailed
+		if errors.Is(err,context.Canceled) { terminalStatus=platform.AgentRunCancelled }
+		if finishErr:=runStore.Finish(durableRun.ID,terminalStatus,result.Steps,result.ToolCalls,written);finishErr!=nil { warnings=append(warnings,"Could not persist agent run status: "+finishErr.Error()) }
 		status:=http.StatusBadGateway;if errors.Is(err,context.Canceled)||errors.Is(err,context.DeadlineExceeded){status=http.StatusRequestTimeout}
 		s.service.emitEvent(StudioEvent{RequestID:requestID,Type:"generation.failed",Phase:"agent",Message:err.Error(),Provider:providerName,Model:model})
 		writeJSON(w,status,map[string]any{"run_id":durableRun.ID,"error":err.Error(),"steps":result.Steps,"tool_calls":result.ToolCalls,"written_files":written,"applied":len(written)>0,"warnings":warnings});return
