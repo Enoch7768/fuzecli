@@ -10,9 +10,11 @@ import (
 func (s *Server) agentRuns(w http.ResponseWriter,r *http.Request) {
 	if r.Method!=http.MethodGet && r.Method!=http.MethodDelete { writeError(w,http.StatusMethodNotAllowed,"method not allowed");return }
 	if s==nil||s.service==nil||s.service.App==nil||s.service.App.Store==nil {writeError(w,http.StatusServiceUnavailable,"workspace is not initialized");return}
-	var store *platform.AgentRunStore
-	if s.service.App.Platform!=nil {store=s.service.App.Platform.AgentRuns}
-	if store==nil {store=platform.NewAgentRunStore(s.service.App.Store.Root)}
+	store := s.agentRunStore()
+	if store == nil {
+		writeError(w, http.StatusServiceUnavailable, "durable agent run storage is unavailable")
+		return
+	}
 	id:=strings.TrimSpace(r.URL.Query().Get("id"))
 	if r.Method==http.MethodDelete {
 		if id=="" { writeError(w,http.StatusBadRequest,"agent run id is required");return }
