@@ -39,6 +39,7 @@ func NewJobRunnerAt(root string) *JobRunner {
 		if err==nil { err=errors.New("job storage directory is not a real directory") }
 		r.initErr=err; return r
 	}
+	if err:=os.Chmod(dir,0700);err!=nil { r.initErr=fmt.Errorf("secure job storage directory: %w",err);return r }
 	r.persistPath=filepath.Join(dir,"jobs.json")
 	if err:=r.load(); err!=nil { r.initErr=err }
 	return r
@@ -49,6 +50,7 @@ func (r *JobRunner) load() error {
 	if os.IsNotExist(err) { return nil }
 	if err!=nil { return err }
 	if info.Mode()&os.ModeSymlink!=0 || !info.Mode().IsRegular() { return errors.New("job state file must be a regular non-symlink file") }
+	if err:=os.Chmod(r.persistPath,0600);err!=nil{return fmt.Errorf("secure job state file: %w",err)}
 	if info.Size()>10<<20 { return errors.New("job state file exceeds 10 MiB") }
 	data,err:=os.ReadFile(r.persistPath); if err!=nil{return err}
 	var saved []BackgroundJob
