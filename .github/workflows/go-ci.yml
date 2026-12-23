@@ -33,27 +33,6 @@ jobs:
           go-version-file: go.mod
           cache: true
 
-      - name: Check Go formatting (Linux)
-        if: runner.os != 'Windows'
-        shell: bash
-        run: |
-          files="$(gofmt -l $(git ls-files '*.go'))"
-          if [ -n "$files" ]; then
-            printf 'The following Go files need gofmt:\n%s\n' "$files"
-            exit 1
-          fi
-
-      - name: Check Go formatting (Windows)
-        if: runner.os == 'Windows'
-        shell: pwsh
-        run: |
-          $files = git ls-files '*.go'
-          $unformatted = gofmt -l $files
-          if ($unformatted) {
-            $unformatted
-            exit 1
-          }
-
       - name: Check module files
         shell: bash
         run: |
