@@ -159,7 +159,7 @@ func ParsePlan(raw string) (Plan, error) {
 	if len(plan.Files) == 0 {
 		return Plan{}, errors.New("generation JSON contains no files")
 	}
-	for i, f := range plan.Files {
+	for _, f := range plan.Files {
 		if f.Path == "" {
 			return Plan{}, fmt.Errorf("file %d has empty path", i)
 		}
@@ -333,41 +333,27 @@ func Resolve(root, rel string) (string, error) {
 	if err != nil {
 		return "", fmt.Errorf("resolve workspace root: %w", err)
 	}
-	target, err := filepath.Abs(filepath.Join(base, clean))
-	if err != nil {
-		return "", err
-	}
-	relBack, err := filepath.Rel(base, target)
+	// Work from the canonical root and inspect every existing component.
+	// Checking only the nearest existing parent misses a symlink several
+	// directories above a not-yet-created target (for example link/sub/file).
+	target := filepath.Join(baseReal, clean)
+	relBack, err := filepath.Rel(baseReal, target)
 	if err != nil || relBack == ".." || strings.HasPrefix(relBack, ".."+string(os.PathSeparator)) {
 		return "", fmt.Errorf("path escapes workspace: %q", rel)
 	}
-	if info, statErr := os.Lstat(target); statErr == nil && info.Mode()&os.ModeSymlink != 0 {
-		return "", fmt.Errorf("symlink target rejected: %q", rel)
-	}
-	parent := filepath.Dir(target)
-	for {
-		info, statErr := os.Lstat(parent)
-		if statErr == nil {
-			if info.Mode()&os.ModeSymlink != 0 {
-				realParent, evalErr := filepath.EvalSymlinks(parent)
-				if evalErr != nil {
-					return "", fmt.Errorf("resolve workspace path: %w", evalErr)
-				}
-				relReal, relErr := filepath.Rel(baseReal, realParent)
-				if relErr != nil || relReal == ".." || strings.HasPrefix(relReal, ".."+string(os.PathSeparator)) {
-					return "", fmt.Errorf("symlink escapes workspace: %q", rel)
-				}
+	current := baseReal
+	for _, component := range strings.Split(clean, string(os.PathSeparator)) {
+		current = filepath.Join(current, component)
+		info, statErr := os.Lstat(current)
+		if statErr != nil {
+			if os.IsNotExist(statErr) {
+				break
 			}
-			break
-		}
-		if !os.IsNotExist(statErr) {
 			return "", fmt.Errorf("inspect workspace path: %w", statErr)
 		}
-		next := filepath.Dir(parent)
-		if next == parent {
-			break
+		if info.Mode()&os.ModeSymlink != 0 {
+			return "", fmt.Errorf("symlink path component rejected: %q", rel)
 		}
-		parent = next
 	}
 	return target, nil
 }
@@ -427,8 +413,8 @@ func Apply(root string, plan Plan) ([]string, error) {
 			if err := os.MkdirAll(filepath.Dir(path), 0755); err != nil {
 				return nil, fmt.Errorf("create directory for %s: %w", f.Path, err)
 			}
-			tmp := fmt.Sprintf("%s.fuzetmp-%d", path, i)
-			if err := os.WriteFile(tmp, []byte(f.Content), 0644); err != nil {
+			tmp, err := writeExclusiveTemp(filepath.Dir(path), ".fuze-stage-*", []byte(f.Content), 0644)
+			if err != nil {
 				for _, item := range stagedFiles {
 					_ = os.Remove(item.tmp)
 				}
@@ -448,11 +434,11 @@ func Apply(root string, plan Plan) ([]string, error) {
 			b := backups[i]
 			if b.exists {
 				_ = os.MkdirAll(filepath.Dir(b.path), 0755)
-				tmp := fmt.Sprintf("%s.fuzerollback", b.path)
-				if err := os.WriteFile(tmp, b.content, b.mode.Perm()); err == nil {
-					_ = os.Rename(tmp, b.path)
-				} else {
-					_ = os.Remove(tmp)
+				tmp, err := writeExclusiveTemp(filepath.Dir(b.path), ".fuze-rollback-*", b.content, b.mode.Perm())
+				if err == nil {
+					if renameErr := os.Rename(tmp, b.path); renameErr != nil {
+						_ = os.Remove(tmp)
+					}
 				}
 			} else {
 				_ = os.Remove(b.path)
@@ -500,4 +486,36 @@ func HashFile(path string) (string, error) {
 func BuildCorrectionPrompt(plan Plan, verificationOutput string) string {
 	b, _ := json.Marshal(plan)
 	return fmt.Sprintf("Fix the generated implementation. Keep all valid work and correct the verification failures below. Return ONLY the same JSON schema. Previous plan: %s\nVerification failures:\n%s", string(b), verificationOutput)
+}
+
+ 
+// writeExclusiveTemp creates an unpredictable, exclusively-created staging file
+// beside its destination so the final rename stays on the same filesystem.
+func writeExclusiveTemp(dir, pattern string, data []byte, mode os.FileMode) (string, error) {
+	file, err := os.CreateTemp(dir, pattern)
+	if err != nil {
+		return "", err
+	}
+	name := file.Name()
+	ok := false
+	defer func() {
+		if !ok {
+			_ = file.Close()
+			_ = os.Remove(name)
+		}
+	}()
+	if err := file.Chmod(mode); err != nil {
+		return "", err
+	}
+	if _, err := file.Write(data); err != nil {
+		return "", err
+	}
+	if err := file.Sync(); err != nil {
+		return "", err
+	}
+	if err := file.Close(); err != nil {
+		return "", err
+	}
+	ok = true
+	return name, nil
 }
