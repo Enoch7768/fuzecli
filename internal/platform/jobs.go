@@ -57,7 +57,7 @@ func (r *JobRunner) load() error {
 		job:=saved[i]
 		if job.ID=="" { continue }
 		if job.Status==JobQueued || job.Status==JobRunning {
-			job.Status=JobFailed
+			job.Status=JobInterrupted
 			job.Error="FUZECLI restarted before this job completed; it was not automatically replayed."
 			now:=time.Now().UTC();job.FinishedAt=&now
 		}
