@@ -50,8 +50,8 @@ func TestAgentRunFallbackStoreIsSharedByServer(t *testing.T) {
 	defer store.Close()
 
 	server := NewServer(NewService(&app.App{Store: store}), "test-token")
-	first := server.agentRunStore()
-	second := server.agentRunStore()
+	first := server.getAgentRunStore()
+	second := server.getAgentRunStore()
 	if first == nil || first != second {
 		t.Fatal("fallback agent run store was not shared by the server")
 	}
