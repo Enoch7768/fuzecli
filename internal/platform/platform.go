@@ -10,6 +10,7 @@ type Manager struct {
 	MemoryRoot string
 	Workspaces *WorkspaceManager
 	Jobs       *JobRunner
+	AgentRuns  *AgentRunStore
 }
 
 func NewManager(root string) *Manager {
@@ -17,6 +18,7 @@ func NewManager(root string) *Manager {
 		MemoryRoot: root,
 		Workspaces: NewWorkspaceManager(),
 		Jobs:       NewJobRunnerAt(root),
+		AgentRuns:  NewAgentRunStore(root),
 	}
 	if strings.TrimSpace(root) != "" {
 		_, _ = manager.Workspaces.Add("", root)
