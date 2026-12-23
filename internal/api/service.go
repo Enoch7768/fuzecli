@@ -20,6 +20,7 @@ import (
 	"github.com/Enoch7768/fuzecli/internal/generation"
 	"github.com/Enoch7768/fuzecli/internal/provider"
 	"github.com/Enoch7768/fuzecli/internal/platform"
+	"github.com/Enoch7768/fuzecli/internal/workspace"
 )
 
 const MaxAttachmentBytes = 2 << 20
@@ -327,6 +328,7 @@ func (s *Service) WriteUploadedFile(rel string, data []byte) error {
 	if clean == "" || filepath.Base(clean) != filepath.Base(rel) || strings.Contains(clean, "..") { return errors.New("invalid uploaded filename") }
 	path, err := generation.Resolve(s.App.Store.Root, clean)
 	if err != nil { return err }
+	if err := s.validateWorkspacePath(clean); err != nil { return err }
 	if info, statErr := os.Stat(path); statErr == nil && info.IsDir() { return fmt.Errorf("%s is a directory", clean) }
 	if err := os.WriteFile(path, data, 0600); err != nil { return fmt.Errorf("write uploaded file: %w", err) }
 	if err := s.App.Store.MarkTouched([]string{clean}); err != nil { return err }
@@ -343,6 +345,7 @@ func (s *Service) WriteFile(rel, content string) error {
 	if _, err := generation.Resolve(s.App.Store.Root, rel); err != nil {
 		return err
 	}
+	if err := s.validateWorkspacePath(rel); err != nil { return err }
 	plan := generation.Plan{Files: []generation.FileChange{{Path: rel, Content: content, Action: "modify"}}}
 	written, err := generation.Apply(s.App.Store.Root, plan)
 	if err != nil {
@@ -362,6 +365,7 @@ func (s *Service) ReadFile(rel string) (string, error) {
 	if err != nil {
 		return "", err
 	}
+	if err := s.validateWorkspacePath(rel); err != nil { return "", err }
 	info, err := os.Stat(path)
 	if err != nil {
 		return "", err
@@ -417,25 +421,23 @@ func (s *Service) ListFiles(prefix string) ([]string, error) {
 		return nil, errors.New("workspace not initialized")
 	}
 	root := s.App.Store.Root
+	policy, err := workspace.LoadIgnorePolicy(root)
+	if err != nil { return nil, fmt.Errorf("load workspace security policy: %w", err) }
 	prefix = filepath.ToSlash(strings.Trim(strings.TrimSpace(prefix), "/"))
 	files := make([]string, 0, 128)
-	err := filepath.WalkDir(root, func(path string, entry os.DirEntry, err error) error {
+	err = filepath.WalkDir(root, func(path string, entry os.DirEntry, err error) error {
 		if err != nil {
 			return err
 		}
-		if entry.IsDir() {
-			rel, _ := filepath.Rel(root, path)
-			name := filepath.Base(rel)
-			if name == ".git" || name == ".aicli" {
-				return filepath.SkipDir
-			}
+		if path == root { return nil }
+		rel, err := filepath.Rel(root, path)
+		if err != nil { return err }
+		rel = filepath.ToSlash(rel)
+		if isInternalWorkspacePath(rel) || policy.Ignored(rel) {
+			if entry.IsDir() { return filepath.SkipDir }
 			return nil
 		}
-		rel, err := filepath.Rel(root, path)
-		if err != nil {
-			return err
-		}
-		rel = filepath.ToSlash(rel)
+		if entry.IsDir() { return nil }
 		if prefix != "" && !strings.HasPrefix(rel, prefix) {
 			return nil
 		}
@@ -638,4 +640,33 @@ func (s *Service) ContextGraph() (platform.ContextGraph, error) {
 func (s *Service) SaveProof(proof platform.Proof) (platform.Proof, error) {
 	if s == nil || s.App == nil || s.App.Store == nil { return platform.Proof{}, errors.New("workspace not initialized") }
 	return platform.SaveProof(s.App.Store.Root, proof)
+}
+
+
+func (s *Service) validateWorkspacePath(rel string) error {
+	clean := filepath.ToSlash(filepath.Clean(strings.TrimSpace(rel)))
+	if clean == "" || clean == "." || isInternalWorkspacePath(clean) {
+		return fmt.Errorf("workspace access policy blocks %q", rel)
+	}
+	for _, part := range strings.Split(clean, "/") {
+		if part == ".git" || part == ".aicli" {
+			return fmt.Errorf("workspace access policy blocks %q", rel)
+		}
+	}
+	policy, err := workspace.LoadIgnorePolicy(s.App.Store.Root)
+	if err != nil {
+		return fmt.Errorf("load workspace security policy: %w", err)
+	}
+	if policy.Ignored(clean) {
+		return fmt.Errorf("workspace access policy blocks %q", rel)
+	}
+	return nil
+}
+
+func isInternalWorkspacePath(rel string) bool {
+	clean := filepath.ToSlash(filepath.Clean(rel))
+	for _, part := range strings.Split(clean, "/") {
+		if part == ".git" || part == ".aicli" { return true }
+	}
+	return false
 }
