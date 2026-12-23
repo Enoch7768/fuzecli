@@ -19,7 +19,7 @@ func TestServiceReadFileBlocksSecretsAndInternalFiles(t *testing.T) {
 	files := map[string]string{
 		".env": "API_KEY=do-not-read",
 		".aws/credentials": "aws_secret_access_key=do-not-read",
-		".docker/config.json": "{\\"auths\\":{}}",
+		".docker/config.json": "{\"auths\":{}}",
 		".kube/config": "token: do-not-read",
 		".git/config": "[remote]",
 		".aicli/state.json": "{}",
