@@ -55,7 +55,7 @@ func TestDetectGoProject(t *testing.T) {
 
 func TestDetectNodeProjectWithoutLockfile(t *testing.T) {
 	root := t.TempDir()
-	if err := os.WriteFile(filepath.Join(root, "package.json"), []byte("{}"), 0600); err != nil {
+	if err := os.WriteFile(filepath.Join(root, "package.json"), []byte("{\"scripts\":{}}"), 0600); err != nil { t.Fatal(err) }
 		t.Fatal(err)
 	}
 	result, err := Detect(root, nil)
