@@ -81,7 +81,8 @@ func (s *Server) agentRun(w http.ResponseWriter, r *http.Request) {
 	history,err:=a.Store.History(40);if err!=nil{writeError(w,http.StatusInternalServerError,"could not load conversation history");return}
 	messages:=make([]provider.Message,0,len(history)+2);messages=append(messages,provider.Message{Role:"system",Content:system});messages=append(messages,history...);messages=append(messages,provider.Message{Role:"user",Content:req.Prompt})
 	requestID:=strings.TrimSpace(req.RequestID);if requestID==""{requestID=fmt.Sprintf("agent-%d",time.Now().UnixNano())}
-	runStore:=a.Platform.AgentRuns
+	var runStore *platform.AgentRunStore
+	if a.Platform!=nil { runStore=a.Platform.AgentRuns }
 	if runStore==nil { runStore=platform.NewAgentRunStore(a.Store.Root) }
 	durableRun,runErr:=runStore.Start(providerName,model)
 	if runErr!=nil { writeError(w,http.StatusServiceUnavailable,"durable agent run storage is unavailable");return }
@@ -119,7 +120,7 @@ func (s *Server) agentRun(w http.ResponseWriter, r *http.Request) {
 		if finishErr:=runStore.Finish(durableRun.ID,platform.AgentRunFailed,result.Steps,result.ToolCalls,written);finishErr!=nil { warnings=append(warnings,"Could not persist agent run status: "+finishErr.Error()) }
 		status:=http.StatusBadGateway;if errors.Is(err,context.Canceled)||errors.Is(err,context.DeadlineExceeded){status=http.StatusRequestTimeout}
 		s.service.emitEvent(StudioEvent{RequestID:requestID,Type:"generation.failed",Phase:"agent",Message:err.Error(),Provider:providerName,Model:model})
-		writeJSON(w,status,map[string]any{"error":err.Error(),"steps":result.Steps,"tool_calls":result.ToolCalls,"written_files":written,"applied":len(written)>0,"warnings":warnings});return
+		writeJSON(w,status,map[string]any{"run_id":durableRun.ID,"error":err.Error(),"steps":result.Steps,"tool_calls":result.ToolCalls,"written_files":written,"applied":len(written)>0,"warnings":warnings});return
 	}
 	if finishErr:=runStore.Finish(durableRun.ID,platform.AgentRunSucceeded,result.Steps,result.ToolCalls,written);finishErr!=nil { warnings=append(warnings,"Could not persist completed agent run: "+finishErr.Error()) }
 	if historyErr:=a.Store.AddMessage(provider.Message{Role:"user",Content:req.Prompt});historyErr!=nil{warnings=append(warnings,"Could not persist user message: "+historyErr.Error())}
