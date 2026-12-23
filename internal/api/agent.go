@@ -34,6 +34,7 @@ type agentRunRequest struct {
 	ApprovedDeletions []string `json:"approved_deletions,omitempty"`
 }
 type agentRunResponse struct {
+	RunID string `json:"run_id,omitempty"`
 	Content string `json:"content"`
 	Steps int `json:"steps"`
 	ToolCalls int `json:"tool_calls"`
@@ -80,9 +81,15 @@ func (s *Server) agentRun(w http.ResponseWriter, r *http.Request) {
 	history,err:=a.Store.History(40);if err!=nil{writeError(w,http.StatusInternalServerError,"could not load conversation history");return}
 	messages:=make([]provider.Message,0,len(history)+2);messages=append(messages,provider.Message{Role:"system",Content:system});messages=append(messages,history...);messages=append(messages,provider.Message{Role:"user",Content:req.Prompt})
 	requestID:=strings.TrimSpace(req.RequestID);if requestID==""{requestID=fmt.Sprintf("agent-%d",time.Now().UnixNano())}
+	runStore:=a.Platform.AgentRuns
+	if runStore==nil { runStore=platform.NewAgentRunStore(a.Store.Root) }
+	durableRun,runErr:=runStore.Start(providerName,model)
+	if runErr!=nil { writeError(w,http.StatusServiceUnavailable,"durable agent run storage is unavailable");return }
+	var journalErr error
 	s.service.emitEvent(StudioEvent{RequestID:requestID,Type:"session.started",Phase:"preparing",Message:"Preparing agent and workspace tools",Percent:3})
 	s.service.emitEvent(StudioEvent{RequestID:requestID,Type:"generation.started",Phase:"generation",Message:"Running tool-enabled agent",Provider:providerName,Model:model,Percent:15})
 	runner:=agent.Runner{Sender:a.Registry,Tools:a.AgentTools,OnEvent:func(event agent.AgentEvent){
+		if err:=runStore.Progress(durableRun.ID,event.Phase,event.Message,event.Step,event.ToolCalls);err!=nil && journalErr==nil { journalErr=err }
 		percent:=15
 		if event.Step>0 { percent=15+(event.Step*65)/agent.DefaultMaxAgentSteps; if percent>85 { percent=85 } }
 		s.service.emitEvent(StudioEvent{RequestID:requestID,Type:"agent.progress",Phase:event.Phase,Message:event.Message,Provider:providerName,Model:model,Percent:percent})
@@ -97,26 +104,30 @@ func (s *Server) agentRun(w http.ResponseWriter, r *http.Request) {
 	})
 	written:=collectAppliedWorkspaceFiles(result.ToolResults)
 	warnings:=[]string{}
+	if journalErr!=nil { warnings=append(warnings,"Durable run progress could not be fully recorded: "+journalErr.Error()) }
 	if len(written)>0{
 		if a.Repository!=nil{if refreshErr:=a.Repository.Refresh();refreshErr!=nil{warnings=append(warnings,"Repository index refresh failed: "+refreshErr.Error())}}
 		if markErr:=a.Store.MarkTouched(written);markErr!=nil{warnings=append(warnings,"Could not persist touched-file metadata: "+markErr.Error())}
 		if hashErr:=a.Store.RefreshHashes(written);hashErr!=nil{warnings=append(warnings,"Could not refresh workspace file hashes: "+hashErr.Error())}
 	}
 	if len(pendingApprovals)>0||len(pendingDeletions)>0 {
-		writeJSON(w,http.StatusOK,agentRunResponse{Content:"This task needs your approval before FuzeCLI can continue.",Steps:result.Steps,ToolCalls:result.ToolCalls,Provider:providerName,Model:model,WrittenFiles:written,Applied:len(written)>0,PendingApprovals:pendingApprovals,PendingDeletions:uniqueStrings(pendingDeletions),Warnings:warnings})
+		if finishErr:=runStore.Finish(durableRun.ID,platform.AgentRunAwaitingApproval,result.Steps,result.ToolCalls,written);finishErr!=nil { warnings=append(warnings,"Could not persist agent run status: "+finishErr.Error()) }
+		writeJSON(w,http.StatusOK,agentRunResponse{RunID:durableRun.ID,Content:"This task needs your approval before FuzeCLI can continue.",Steps:result.Steps,ToolCalls:result.ToolCalls,Provider:providerName,Model:model,WrittenFiles:written,Applied:len(written)>0,PendingApprovals:pendingApprovals,PendingDeletions:uniqueStrings(pendingDeletions),Warnings:warnings})
 		return
 	}
 	if err!=nil{
+		if finishErr:=runStore.Finish(durableRun.ID,platform.AgentRunFailed,result.Steps,result.ToolCalls,written);finishErr!=nil { warnings=append(warnings,"Could not persist agent run status: "+finishErr.Error()) }
 		status:=http.StatusBadGateway;if errors.Is(err,context.Canceled)||errors.Is(err,context.DeadlineExceeded){status=http.StatusRequestTimeout}
 		s.service.emitEvent(StudioEvent{RequestID:requestID,Type:"generation.failed",Phase:"agent",Message:err.Error(),Provider:providerName,Model:model})
 		writeJSON(w,status,map[string]any{"error":err.Error(),"steps":result.Steps,"tool_calls":result.ToolCalls,"written_files":written,"applied":len(written)>0,"warnings":warnings});return
 	}
+	if finishErr:=runStore.Finish(durableRun.ID,platform.AgentRunSucceeded,result.Steps,result.ToolCalls,written);finishErr!=nil { warnings=append(warnings,"Could not persist completed agent run: "+finishErr.Error()) }
 	if historyErr:=a.Store.AddMessage(provider.Message{Role:"user",Content:req.Prompt});historyErr!=nil{warnings=append(warnings,"Could not persist user message: "+historyErr.Error())}
 	if historyErr:=a.Store.AddMessage(provider.Message{Role:"assistant",Content:result.Response});historyErr!=nil{warnings=append(warnings,"Could not persist assistant response: "+historyErr.Error())}
 	completionMessage:="Agent finished"
 	if len(warnings)>0{completionMessage="Agent finished with workspace metadata warnings"}
 	s.service.emitEvent(StudioEvent{RequestID:requestID,Type:"generation.completed",Phase:"complete",Message:completionMessage,Provider:providerName,Model:model,Percent:100})
-	writeJSON(w,http.StatusOK,agentRunResponse{Content:result.Response,Steps:result.Steps,ToolCalls:result.ToolCalls,Provider:providerName,Model:model,WrittenFiles:written,Applied:len(written)>0,PendingApprovals:pendingApprovals,Warnings:warnings})
+	writeJSON(w,http.StatusOK,agentRunResponse{RunID:durableRun.ID,Content:result.Response,Steps:result.Steps,ToolCalls:result.ToolCalls,Provider:providerName,Model:model,WrittenFiles:written,Applied:len(written)>0,PendingApprovals:pendingApprovals,Warnings:warnings})
 }
 
 func consumeToolApproval(approved map[string]bool, name string, raw json.RawMessage) bool {
