@@ -41,7 +41,7 @@ type Server struct {
 	agentRunsMu sync.Mutex
 	agentRunCancels map[string]context.CancelFunc
 	agentRunStoreMu sync.Mutex
-	agentRunStore *platform.AgentRunStore
+	fallbackAgentRunStore *platform.AgentRunStore
 }
 
 func NewServer(service *Service, token string) *Server {
@@ -65,7 +65,7 @@ func NewServer(service *Service, token string) *Server {
 // not provide its shared instance. Constructing a store per request would let
 // concurrent requests overwrite each other's journals and could mark another
 // in-process run as interrupted while loading the same file.
-func (s *Server) agentRunStore() *platform.AgentRunStore {
+func (s *Server) getAgentRunStore() *platform.AgentRunStore {
 	if s == nil || s.service == nil || s.service.App == nil || s.service.App.Store == nil {
 		return nil
 	}
@@ -74,10 +74,10 @@ func (s *Server) agentRunStore() *platform.AgentRunStore {
 	}
 	s.agentRunStoreMu.Lock()
 	defer s.agentRunStoreMu.Unlock()
-	if s.agentRunStore == nil {
-		s.agentRunStore = platform.NewAgentRunStore(s.service.App.Store.Root)
+	if s.fallbackAgentRunStore == nil {
+		s.fallbackAgentRunStore = platform.NewAgentRunStore(s.service.App.Store.Root)
 	}
-	return s.agentRunStore
+	return s.fallbackAgentRunStore
 }
 
 func (s *Server) Handler() http.Handler {
