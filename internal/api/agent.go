@@ -95,27 +95,29 @@ func (s *Server) agentRun(w http.ResponseWriter, r *http.Request) {
 		if required {if !consumeToolApproval(approved,def.Name,raw)&&!(def.Name=="workspace.apply_edits"&&len(deletions)>0&&toolRequestContainsOnlyDeletes(raw)){pendingApprovals=appendPendingToolApproval(pendingApprovals,def.Name,raw);return fmt.Errorf("explicit user approval required for this exact %s call",def.Name)}}
 		return nil
 	})
-	if len(pendingApprovals)>0||len(pendingDeletions)>0 {
-		writeJSON(w,http.StatusOK,agentRunResponse{Content:"This task needs your approval before FuzeCLI can continue.",Steps:result.Steps,ToolCalls:result.ToolCalls,Provider:providerName,Model:model,PendingApprovals:pendingApprovals,PendingDeletions:uniqueStrings(pendingDeletions)})
-		return
-	}
-	if err!=nil{
-		status:=http.StatusBadGateway;if errors.Is(err,context.Canceled)||errors.Is(err,context.DeadlineExceeded){status=http.StatusRequestTimeout}
-		s.service.emitEvent(StudioEvent{RequestID:requestID,Type:"generation.failed",Phase:"agent",Message:err.Error(),Provider:providerName,Model:model})
-		writeJSON(w,status,map[string]any{"error":err.Error(),"steps":result.Steps,"tool_calls":result.ToolCalls});return
-	}
-	var written []string
+	written:=[]string{}
 	for _,toolResult:=range result.ToolResults{
 		if toolResult.Status!=agent.ToolResultSuccess||toolResult.Name!="workspace.apply_edits"{continue}
 		var applied struct{Changed []string `json:"changed"`;Applied bool `json:"applied"`}
 		if json.Unmarshal(toolResult.Result,&applied)==nil&&applied.Applied{written=append(written,applied.Changed...)}
 	}
+	if len(written)>0{
+		seen:=map[string]bool{};unique:=written[:0];for _,filePath:=range written{if !seen[filePath]{seen[filePath]=true;unique=append(unique,filePath)}};written=unique
+	}
 	warnings:=[]string{}
 	if len(written)>0{
-		seen:=map[string]bool{};unique:=written[:0];for _,path:=range written{if !seen[path]{seen[path]=true;unique=append(unique,path)}};written=unique
 		if a.Repository!=nil{if refreshErr:=a.Repository.Refresh();refreshErr!=nil{warnings=append(warnings,"Repository index refresh failed: "+refreshErr.Error())}}
 		if markErr:=a.Store.MarkTouched(written);markErr!=nil{warnings=append(warnings,"Could not persist touched-file metadata: "+markErr.Error())}
 		if hashErr:=a.Store.RefreshHashes(written);hashErr!=nil{warnings=append(warnings,"Could not refresh workspace file hashes: "+hashErr.Error())}
+	}
+	if len(pendingApprovals)>0||len(pendingDeletions)>0 {
+		writeJSON(w,http.StatusOK,agentRunResponse{Content:"This task needs your approval before FuzeCLI can continue.",Steps:result.Steps,ToolCalls:result.ToolCalls,Provider:providerName,Model:model,WrittenFiles:written,Applied:len(written)>0,PendingApprovals:pendingApprovals,PendingDeletions:uniqueStrings(pendingDeletions),Warnings:warnings})
+		return
+	}
+	if err!=nil{
+		status:=http.StatusBadGateway;if errors.Is(err,context.Canceled)||errors.Is(err,context.DeadlineExceeded){status=http.StatusRequestTimeout}
+		s.service.emitEvent(StudioEvent{RequestID:requestID,Type:"generation.failed",Phase:"agent",Message:err.Error(),Provider:providerName,Model:model})
+		writeJSON(w,status,map[string]any{"error":err.Error(),"steps":result.Steps,"tool_calls":result.ToolCalls,"written_files":written,"applied":len(written)>0,"warnings":warnings});return
 	}
 	if historyErr:=a.Store.AddMessage(provider.Message{Role:"user",Content:req.Prompt});historyErr!=nil{warnings=append(warnings,"Could not persist user message: "+historyErr.Error())}
 	if historyErr:=a.Store.AddMessage(provider.Message{Role:"assistant",Content:result.Response});historyErr!=nil{warnings=append(warnings,"Could not persist assistant response: "+historyErr.Error())}
