@@ -64,3 +64,42 @@ func TestAgentRunFallbackStoreIsSharedByServer(t *testing.T) {
 		t.Fatalf("shared fallback store did not retain active run: %+v, found=%v", loaded, ok)
 	}
 }
+
+func TestAgentRunFinalizationRemovesCancellationHandle(t *testing.T) {
+	root := t.TempDir()
+	store, err := workspace.Open(root)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer store.Close()
+	manager := platform.NewManager(root)
+	server := NewServer(NewService(&app.App{Store: store, Platform: manager}), "test-token")
+	run, err := manager.AgentRuns.Start("provider", "model")
+	if err != nil {
+		t.Fatal(err)
+	}
+	cancelled := false
+	server.agentRunsMu.Lock()
+	server.agentRunCancels[run.ID] = func() { cancelled = true }
+	server.agentRunsMu.Unlock()
+
+	if err := server.finishAgentRun(manager.AgentRuns, run.ID, platform.AgentRunSucceeded, 1, 0, nil); err != nil {
+		t.Fatal(err)
+	}
+	if cancelled {
+		t.Fatal("successful finalization unexpectedly invoked cancellation")
+	}
+	server.agentRunsMu.Lock()
+	_, exists := server.agentRunCancels[run.ID]
+	server.agentRunsMu.Unlock()
+	if exists {
+		t.Fatal("terminal run retained its cancellation handle")
+	}
+
+	req := httptest.NewRequest(http.MethodDelete, "/v1/agent/runs?id="+run.ID, nil)
+	rec := httptest.NewRecorder()
+	server.agentRuns(rec, req)
+	if rec.Code != http.StatusConflict {
+		t.Fatalf("terminal run cancellation status = %d, body=%s", rec.Code, rec.Body.String())
+	}
+}
