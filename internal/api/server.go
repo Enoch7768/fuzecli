@@ -80,6 +80,15 @@ func (s *Server) getAgentRunStore() *platform.AgentRunStore {
 	return s.fallbackAgentRunStore
 }
 
+
+func (s *Server) finishAgentRun(store *platform.AgentRunStore, id string, status platform.AgentRunStatus, steps, calls int, files []string) error {
+	s.agentRunsMu.Lock()
+	defer s.agentRunsMu.Unlock()
+	err := store.Finish(id, status, steps, calls, files)
+	delete(s.agentRunCancels, id)
+	return err
+}
+
 func (s *Server) Handler() http.Handler {
 	mux := http.NewServeMux()
 	mux.HandleFunc("/", s.web)
