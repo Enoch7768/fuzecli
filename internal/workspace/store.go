@@ -293,6 +293,11 @@ func (s *Store) WorkspaceContext() (string, error) {
 		if path == s.Root {
 			return nil
 		}
+		// Never follow file symlinks while building model context: a harmless-
+		// looking workspace path could otherwise point outside the repository.
+		if entry.Type()&os.ModeSymlink != 0 {
+			return nil
+		}
 		rel, err := filepath.Rel(s.Root, path)
 		if err != nil {
 			return nil
