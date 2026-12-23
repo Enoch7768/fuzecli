@@ -250,7 +250,7 @@ func TestPersistentJobRunnerMarksInterruptedJobs(t *testing.T) {
 	<-started
 	reopened:=NewJobRunnerAt(root)
 	restored,ok:=reopened.Get(job.ID)
-	if !ok || restored.Status!=JobFailed || !strings.Contains(restored.Error,"not automatically replayed") {t.Fatalf("interrupted job was not clearly marked: %+v",restored)}
+	if !ok || restored.Status!=JobInterrupted || !strings.Contains(restored.Error,"not automatically replayed") {t.Fatalf("interrupted job was not clearly marked: %+v",restored)}
 	close(release)
 }
 
