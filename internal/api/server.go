@@ -37,6 +37,8 @@ type Server struct {
 	githubAuthRunning bool
 	githubAuthMessage string
 	githubAuthError   string
+	agentRunsMu sync.Mutex
+	agentRunCancels map[string]context.CancelFunc
 }
 
 func NewServer(service *Service, token string) *Server {
@@ -51,6 +53,7 @@ func NewServer(service *Service, token string) *Server {
 		roots: []string{service.Root()},
 		limiter: newRequestLimiter(),
 		chatSlots: make(chan struct{}, 4),
+		agentRunCancels: make(map[string]context.CancelFunc),
 	}
 }
 
