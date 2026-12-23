@@ -47,6 +47,11 @@ func Build(root string) (*Index, error) {
 		if path == root {
 			return nil
 		}
+		// Index only files physically contained in the workspace. Reading a
+		// symlink here could pull external credentials into model context.
+		if entry.Type()&os.ModeSymlink != 0 {
+			return nil
+		}
 		rel, err := filepath.Rel(root, path)
 		if err != nil {
 			return nil
