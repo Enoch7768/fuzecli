@@ -436,6 +436,7 @@ func (s *Service) ListFiles(prefix string) ([]string, error) {
 			return err
 		}
 		if path == root { return nil }
+		if entry.Type()&os.ModeSymlink != 0 { return nil }
 		rel, err := filepath.Rel(root, path)
 		if err != nil { return err }
 		rel = filepath.ToSlash(rel)
