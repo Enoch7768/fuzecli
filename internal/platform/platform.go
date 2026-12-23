@@ -16,7 +16,7 @@ func NewManager(root string) *Manager {
 	manager := &Manager{
 		MemoryRoot: root,
 		Workspaces: NewWorkspaceManager(),
-		Jobs:       NewJobRunner(),
+		Jobs:       NewJobRunnerAt(root),
 	}
 	if strings.TrimSpace(root) != "" {
 		_, _ = manager.Workspaces.Add("", root)
