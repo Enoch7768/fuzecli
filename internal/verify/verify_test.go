@@ -62,8 +62,8 @@ func TestDetectNodeProjectWithoutLockfile(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if result.Tool != "node" || !result.Passed {
-		t.Fatalf("unexpected result: %+v", result)
+	if result.Tool != "node" || result.Passed || !result.Skipped || !strings.Contains(result.Output, "Verification skipped") {
+		t.Fatalf("expected an explicit skipped result, got: %+v", result)
 	}
 }
 
@@ -147,5 +147,42 @@ func TestNodeManagerCommand(t *testing.T) {
 				t.Fatalf("command = %q %v, want %q %q", command, args, tc.command, tc.args)
 			}
 		})
+	}
+}
+
+
+func TestDetectUnsupportedProjectIsSkippedNotPassed(t *testing.T) {
+	root := t.TempDir()
+	result, err := Detect(root, nil)
+	if err != nil { t.Fatal(err) }
+	if result.Passed || !result.Skipped {
+		t.Fatalf("unsupported project must be skipped, not passed: %+v", result)
+	}
+}
+
+func TestDetectNodeProjectWithoutChecksIsSkipped(t *testing.T) {
+	root := t.TempDir()
+	if err := os.WriteFile(filepath.Join(root, "package.json"), []byte("{\\"scripts\\":{}}"), 0600); err != nil { t.Fatal(err) }
+	if err := os.WriteFile(filepath.Join(root, "package-lock.json"), []byte("{}"), 0600); err != nil { t.Fatal(err) }
+	result, err := Detect(root, nil)
+	if err != nil { t.Fatal(err) }
+	if result.Passed || !result.Skipped {
+		t.Fatalf("project without test/typecheck scripts must be skipped: %+v", result)
+	}
+}
+
+func TestLintPHPWithoutTouchedPHPFilesIsSkipped(t *testing.T) {
+	result, err := lintPHP(t.TempDir(), []string{"README.md"})
+	if err != nil { t.Fatal(err) }
+	if result.Passed || !result.Skipped {
+		t.Fatalf("no PHP files must not be reported as passed: %+v", result)
+	}
+}
+
+func TestLintPythonWithoutTouchedPythonFilesIsSkipped(t *testing.T) {
+	result, err := lintPython(t.TempDir(), []string{"README.md"})
+	if err != nil { t.Fatal(err) }
+	if result.Passed || !result.Skipped {
+		t.Fatalf("no Python files must not be reported as passed: %+v", result)
 	}
 }
