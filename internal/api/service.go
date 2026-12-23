@@ -607,7 +607,7 @@ func (s *Service) StartBackgroundJob(ctx context.Context, req ChatRequest) (plat
 	jobContext, cancel := context.WithTimeout(context.WithoutCancel(ctx), 5*time.Minute)
 	job, err := s.App.Platform.Jobs.Start(jobContext, req.Prompt, func(ctx context.Context, progress func(string)) (string, error) {
 		defer cancel()
-		progress("agent started")
+		progress("background response generation started")
 		req.Apply = false
 		result, err := s.Chat(ctx, req)
 		if err != nil {
