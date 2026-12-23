@@ -81,7 +81,7 @@ func (s *Server) agentRun(w http.ResponseWriter, r *http.Request) {
 	history,err:=a.Store.History(40);if err!=nil{writeError(w,http.StatusInternalServerError,"could not load conversation history");return}
 	messages:=make([]provider.Message,0,len(history)+2);messages=append(messages,provider.Message{Role:"system",Content:system});messages=append(messages,history...);messages=append(messages,provider.Message{Role:"user",Content:req.Prompt})
 	requestID:=strings.TrimSpace(req.RequestID);if requestID==""{requestID=fmt.Sprintf("agent-%d",time.Now().UnixNano())}
-	runStore := s.agentRunStore()
+	runStore := s.getAgentRunStore()
 	if runStore == nil {
 		writeError(w, http.StatusServiceUnavailable, "durable agent run storage is unavailable")
 		return
