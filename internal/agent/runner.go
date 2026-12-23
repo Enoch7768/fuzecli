@@ -21,11 +21,19 @@ type ModelSender interface {
 	Send(context.Context, string, []provider.Message, provider.RequestOptions) (*provider.Response, error)
 }
 
+type AgentEvent struct {
+	Phase string
+	Message string
+	Step int
+	ToolCalls int
+}
+
 type Runner struct {
 	Sender      ModelSender
 	Tools       *ToolRegistry
 	MaxSteps    int
 	MaxToolCalls int
+	OnEvent func(AgentEvent)
 }
 
 type RunResult struct {
@@ -247,6 +255,7 @@ func (r *Runner) Run(
 		if err := ctx.Err(); err != nil {
 			return result, err
 		}
+		r.emit(AgentEvent{Phase:"model", Message:"Requesting model decision", Step:step, ToolCalls:result.ToolCalls})
 		response, sendErr := r.Sender.Send(ctx, providerName, conversation, options)
 		if sendErr != nil {
 			return result, fmt.Errorf("agent model request at step %d: %w", step, sendErr)
@@ -268,10 +277,12 @@ func (r *Runner) Run(
 			return result, diagnosticError(fmt.Errorf("invalid agent response at step %d: %w", step, err), response.Content)
 		}
 		result.Steps = step
+		r.emit(AgentEvent{Phase:"model", Message:"Model response validated", Step:step, ToolCalls:result.ToolCalls})
 
 		switch agentResponse.Type {
 		case AgentResponseFinal:
 			result.Response = strings.TrimSpace(agentResponse.Response)
+			r.emit(AgentEvent{Phase:"complete", Message:"Agent produced a final response", Step:step, ToolCalls:result.ToolCalls})
 			return result, nil
 		case AgentResponseError:
 			return result, fmt.Errorf("agent stopped: %s", strings.TrimSpace(agentResponse.Error))
@@ -289,6 +300,7 @@ func (r *Runner) Run(
 			})
 			toolResults := make([]ToolResult, 0, len(agentResponse.ToolCalls))
 			for _, call := range agentResponse.ToolCalls {
+				r.emit(AgentEvent{Phase:"tool", Message:"Running "+call.Name, Step:step, ToolCalls:result.ToolCalls})
 				if _, exists := seenCallIDs[call.ID]; exists {
 					return result, fmt.Errorf("agent reused tool call id %q", call.ID)
 				}
@@ -300,6 +312,11 @@ func (r *Runner) Run(
 				toolResults = append(toolResults, toolResult)
 				result.ToolResults = append(result.ToolResults, toolResult)
 				result.ToolCalls++
+				if toolResult.Status == ToolResultSuccess {
+					r.emit(AgentEvent{Phase:"tool", Message:"Completed "+call.Name, Step:step, ToolCalls:result.ToolCalls})
+				} else {
+					r.emit(AgentEvent{Phase:"tool", Message:"Tool failed: "+call.Name, Step:step, ToolCalls:result.ToolCalls})
+				}
 				if toolResult.Status == ToolResultError && strings.HasPrefix(toolResult.Error, "tool authorization denied:") {
 					return result, fmt.Errorf("tool approval required: %s", toolResult.Error)
 				}
@@ -346,4 +363,11 @@ func (r *Runner) Run(
 	}
 
 	return result, fmt.Errorf("agent step limit reached (%d)", maxSteps)
+}
+
+
+func (r *Runner) emit(event AgentEvent) {
+	if r != nil && r.OnEvent != nil {
+		r.OnEvent(event)
+	}
 }
