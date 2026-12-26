@@ -30,6 +30,8 @@ var (
 	trajectoryTokenSecret = regexp.MustCompile(`\b(?:sk-[A-Za-z0-9_-]{12,}|gh[pousr]_[A-Za-z0-9]{20,}|github_pat_[A-Za-z0-9_]{20,}|xox[baprs]-[A-Za-z0-9-]{10,})\b`)
 )
 
+var trajectoryAppendMu sync.Mutex
+
 type TrajectoryRecorder struct {
 	path          string
 	runtimeCommit string
@@ -340,8 +342,8 @@ func (r *TrajectoryRecorder) Append(record *trajectoryRecord) error {
 		return fmt.Errorf("trajectory exceeds %d-byte record limit", maxTrajectoryRecordBytes)
 	}
 
-	r.mu.Lock()
-	defer r.mu.Unlock()
+	trajectoryAppendMu.Lock()
+	defer trajectoryAppendMu.Unlock()
 
 	if err := os.MkdirAll(filepath.Dir(r.path), 0700); err != nil {
 		return err
@@ -365,11 +367,9 @@ func (r *TrajectoryRecorder) Append(record *trajectoryRecord) error {
 	defer file.Close()
 
 	writer := bufio.NewWriter(file)
-	if _, err := writer.Write(encoded); err != nil {
+	if _, err := writer.Write(append(encoded, '\n')); err != nil {
 		return err
 	}
-	if err := writer.WriteByte('\n'); err != nil {
-		return err
-	}
+	return writer.Flush()
 	return writer.Flush()
 }
