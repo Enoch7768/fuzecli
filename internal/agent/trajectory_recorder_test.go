@@ -38,7 +38,7 @@ func TestTrajectoryRecorderRedactsAndPersistsProtocolEvidence(t *testing.T) {
 		Result: json.RawMessage(`{"content":"Bearer abcdefghijklmnop","ok":true}`),
 	}
 	recorder.RecordToolResult(record, result, 1)
-	recorder.RecordToolResultEnvelope(record, `{"protocol_version":"fuze-agent-v1","type":"tool_result","results":[{"id":"call_1","name":"workspace.read_file","status":"ok","result":{"ok":true}}]}`)
+	recorder.RecordToolResultEnvelope(record, `{"protocol_version":"fuze-agent-v1","type":"tool_result","results":[{"id":"call_1","name":"workspace.read_file","status":"ok","result":{"credential":"top-secret-value","ok":true}}]}`)
 	recorder.RecordModelResponse(record, AgentResponse{
 		ProtocolVersion: ToolProtocolVersion, Type: AgentResponseFinal, Response: "Done.",
 	}, 2)
@@ -55,7 +55,7 @@ func TestTrajectoryRecorderRedactsAndPersistsProtocolEvidence(t *testing.T) {
 		t.Fatalf("invalid JSONL record: %v", err)
 	}
 	encoded := string(raw)
-	for _, secret := range []string{"private-token-value", "abcdefghijklmnop"} {
+	for _, secret := range []string{"private-token-value", "abcdefghijklmnop", "top-secret-value"} {
 		if strings.Contains(encoded, secret) {
 			t.Fatalf("trajectory leaked secret %q: %s", secret, encoded)
 		}
