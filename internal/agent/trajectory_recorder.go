@@ -37,7 +37,6 @@ type TrajectoryRecorder struct {
 	runtimeCommit string
 	registrySHA   string
 	repo          string
-	mu            sync.Mutex
 }
 
 type trajectoryMessage struct {
@@ -370,6 +369,5 @@ func (r *TrajectoryRecorder) Append(record *trajectoryRecord) error {
 	if _, err := writer.Write(append(encoded, '\n')); err != nil {
 		return err
 	}
-	return writer.Flush()
 	return writer.Flush()
 }
