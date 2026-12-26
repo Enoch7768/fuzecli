@@ -244,9 +244,15 @@ func (r *TrajectoryRecorder) RecordModelResponse(record *trajectoryRecord, respo
 	if err != nil {
 		return
 	}
-	record.Conversation = append(record.Conversation, trajectoryMessage{
-		Role: "assistant", Content: redactTrajectoryText(string(encoded)),
-	})
+	if response.Type == AgentResponseFinal {
+		record.Conversation = append(record.Conversation, trajectoryMessage{
+			Role: "assistant", Content: redactTrajectoryText(response.Response),
+		})
+	} else {
+		record.Conversation = append(record.Conversation, trajectoryMessage{
+			Role: "assistant", Content: redactTrajectoryText(string(encoded)),
+		})
+	}
 	record.Execution.Events = append(record.Execution.Events, trajectoryEvent{
 		Phase: "model_response", Message: "Validated model protocol response", Step: step,
 	})
@@ -303,9 +309,7 @@ func (r *TrajectoryRecorder) Finish(record *trajectoryRecord, result RunResult, 
 		if record.Execution.ApprovalState != "denied" {
 			record.Execution.ApprovalState = "approved_or_not_required"
 		}
-		record.Conversation = append(record.Conversation, trajectoryMessage{
-			Role: "assistant", Content: redactTrajectoryText(result.Response),
-		})
+		// The validated final response was already captured by RecordModelResponse.
 	case errors.Is(runErr, context.Canceled):
 		record.Outcome.Status = "cancelled"
 		record.Outcome.Error = redactTrajectoryText(runErr.Error())
