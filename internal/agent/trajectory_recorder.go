@@ -132,6 +132,16 @@ func newTrajectoryID() string {
 	return hex.EncodeToString(id[:])
 }
 
+func redactTrajectoryContent(value string) string {
+	raw := json.RawMessage([]byte(value))
+	if json.Valid(raw) {
+		if clean := redactTrajectoryJSON(raw); len(clean) > 0 {
+			return string(clean)
+		}
+	}
+	return redactTrajectoryText(value)
+}
+
 func redactTrajectoryText(value string) string {
 	value = trajectorySecretAssignment.ReplaceAllString(value, "${1}[REDACTED]")
 	value = trajectoryBearerSecret.ReplaceAllString(value, "Bearer [REDACTED]")
@@ -160,7 +170,9 @@ func redactTrajectoryJSON(raw json.RawMessage) json.RawMessage {
 					strings.Contains(lower, "api_key") ||
 					strings.Contains(lower, "apikey") ||
 					strings.Contains(lower, "authorization") ||
-					lower == "credential" {
+					strings.Contains(lower, "credential") ||
+					strings.Contains(lower, "cookie") ||
+					strings.Contains(lower, "private_key") {
 					output[key] = "[REDACTED]"
 				} else {
 					output[key] = redact(child)
@@ -216,7 +228,7 @@ func (r *TrajectoryRecorder) Begin(messages []provider.Message) *trajectoryRecor
 		if message.Role != "user" && message.Role != "assistant" {
 			continue
 		}
-		clean := trajectoryMessage{Role: message.Role, Content: redactTrajectoryText(message.Content)}
+		clean := trajectoryMessage{Role: message.Role, Content: redactTrajectoryContent(message.Content)}
 		record.Conversation = append(record.Conversation, clean)
 		if message.Role == "user" {
 			record.UserRequest = clean.Content
@@ -250,8 +262,9 @@ func (r *TrajectoryRecorder) RecordModelResponse(record *trajectoryRecord, respo
 			Role: "assistant", Content: redactTrajectoryText(response.Response),
 		})
 	} else {
+		clean := redactTrajectoryJSON(encoded)
 		record.Conversation = append(record.Conversation, trajectoryMessage{
-			Role: "assistant", Content: redactTrajectoryText(string(encoded)),
+			Role: "assistant", Content: string(clean),
 		})
 	}
 	record.Execution.Events = append(record.Execution.Events, trajectoryEvent{
@@ -293,8 +306,15 @@ func (r *TrajectoryRecorder) RecordToolResultEnvelope(record *trajectoryRecord, 
 	if r == nil || record == nil {
 		return
 	}
+	clean := redactTrajectoryJSON(json.RawMessage([]byte(envelope)))
+	if len(clean) == 0 {
+		record.Conversation = append(record.Conversation, trajectoryMessage{
+			Role: "user", Content: redactTrajectoryText(envelope),
+		})
+		return
+	}
 	record.Conversation = append(record.Conversation, trajectoryMessage{
-		Role: "user", Content: redactTrajectoryText(envelope),
+		Role: "user", Content: string(clean),
 	})
 }
 
