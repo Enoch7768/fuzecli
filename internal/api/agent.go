@@ -97,7 +97,7 @@ func (s *Server) agentRun(w http.ResponseWriter, r *http.Request) {
 	defer func(){ cancelRun(); s.agentRunsMu.Lock(); delete(s.agentRunCancels,durableRun.ID); s.agentRunsMu.Unlock() }()
 	s.service.emitEvent(StudioEvent{RequestID:requestID,Type:"session.started",Phase:"preparing",Message:"Preparing agent and workspace tools",Percent:3})
 	s.service.emitEvent(StudioEvent{RequestID:requestID,Type:"generation.started",Phase:"generation",Message:"Running tool-enabled agent",Provider:providerName,Model:model,Percent:15})
-	runner:=agent.Runner{Sender:a.Registry,Tools:a.AgentTools,OnEvent:func(event agent.AgentEvent){
+	runner:=agent.Runner{Sender:a.Registry,Tools:a.AgentTools,Recorder:agent.NewTrajectoryRecorderFromEnv(),OnEvent:func(event agent.AgentEvent){
 		if err:=runStore.Progress(durableRun.ID,event.Phase,event.Message,event.Step,event.ToolCalls);err!=nil && journalErr==nil { journalErr=err }
 		percent:=15
 		if event.Step>0 { percent=15+(event.Step*65)/agent.DefaultMaxAgentSteps; if percent>85 { percent=85 } }
