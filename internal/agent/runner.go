@@ -34,6 +34,7 @@ type Runner struct {
 	MaxSteps    int
 	MaxToolCalls int
 	OnEvent func(AgentEvent)
+	Recorder *TrajectoryRecorder
 }
 
 type RunResult struct {
@@ -183,7 +184,7 @@ func (r *Runner) Run(
 	messages []provider.Message,
 	options provider.RequestOptions,
 	authorize ToolAuthorizer,
-) (RunResult, error) {
+) (runResult RunResult, runErr error) {
 	if r == nil || r.Sender == nil {
 		return RunResult{}, errors.New("agent model sender is not configured")
 	}
@@ -249,6 +250,17 @@ func (r *Runner) Run(
 	options.JSONSchemaStrict = false
 
 	result := RunResult{}
+	var trajectory *trajectoryRecord
+	if r.Recorder != nil {
+		trajectory = r.Recorder.Begin(messages)
+	}
+	defer func() {
+		if r.Recorder != nil && trajectory != nil {
+			if recordErr := r.Recorder.Finish(trajectory, result, runErr); recordErr != nil {
+				r.emit(AgentEvent{Phase: "recording_warning", Message: "Trajectory recording failed: " + recordErr.Error()})
+			}
+		}
+	}()
 	seenCallIDs := make(map[string]struct{})
 
 	for step := 1; step <= maxSteps; step++ {
@@ -277,6 +289,9 @@ func (r *Runner) Run(
 			return result, diagnosticError(fmt.Errorf("invalid agent response at step %d: %w", step, err), response.Content)
 		}
 		result.Steps = step
+		if r.Recorder != nil {
+			r.Recorder.RecordModelResponse(trajectory, agentResponse, step)
+		}
 		r.emit(AgentEvent{Phase:"model", Message:"Model response validated", Step:step, ToolCalls:result.ToolCalls})
 
 		switch agentResponse.Type {
@@ -305,9 +320,15 @@ func (r *Runner) Run(
 					return result, fmt.Errorf("agent reused tool call id %q", call.ID)
 				}
 				seenCallIDs[call.ID] = struct{}{}
+				if r.Recorder != nil {
+					r.Recorder.RecordToolCall(trajectory, call, step)
+				}
 				toolResult := r.Tools.Execute(ctx, call, authorize)
 				if err := ValidateToolResult(toolResult); err != nil {
 					return result, fmt.Errorf("invalid result for tool call %q: %w", call.ID, err)
+				}
+				if r.Recorder != nil {
+					r.Recorder.RecordToolResult(trajectory, toolResult, step)
 				}
 				toolResults = append(toolResults, toolResult)
 				result.ToolResults = append(result.ToolResults, toolResult)
@@ -359,6 +380,9 @@ func (r *Runner) Run(
 				return result, fmt.Errorf("encode tool results: %w", err)
 			}
 			conversation = append(conversation, provider.Message{Role: "user", Content: string(payload)})
+			if r.Recorder != nil {
+				r.Recorder.RecordToolResultEnvelope(trajectory, string(payload))
+			}
 		}
 	}
 
@@ -367,6 +391,10 @@ func (r *Runner) Run(
 
 
 func (r *Runner) emit(event AgentEvent) {
+	if r != nil && r.Recorder != nil {
+		// Event recording is attached to the active run in Run; OnEvent remains
+		// unchanged to preserve the existing progress callback contract.
+	}
 	if r != nil && r.OnEvent != nil {
 		r.OnEvent(event)
 	}
