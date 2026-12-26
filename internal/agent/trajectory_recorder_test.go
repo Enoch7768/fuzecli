@@ -106,3 +106,72 @@ type approvalBlockedError struct{}
 func (*approvalBlockedError) Error() string {
 	return "tool approval required: tool authorization denied: explicit approval required"
 }
+
+
+func TestRunnerRecordsRealToolExecution(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "trajectories.jsonl")
+	recorder := &TrajectoryRecorder{path: path, runtimeCommit: "commit-sha", registrySHA: "registry-sha"}
+	sender := &scriptedSender{responses: []string{
+		`{"protocol_version":"fuze-agent-v1","type":"tool_call","tool_calls":[{"id":"call_real_1","name":"workspace.read_file","arguments":{"path":"README.md"}}]}`,
+		`{"protocol_version":"fuze-agent-v1","type":"final","response":"I inspected README.md."}`,
+	}}
+	registry := NewToolRegistry()
+	if err := registry.Register(testToolDefinition("workspace.read_file"), func(_ context.Context, args json.RawMessage) (any, error) {
+		var input struct {
+			Path string `json:"path"`
+		}
+		if err := json.Unmarshal(args, &input); err != nil {
+			return nil, err
+		}
+		return map[string]any{"path": input.Path, "content": "actual read result"}, nil
+	}); err != nil {
+		t.Fatal(err)
+	}
+
+	runner := Runner{Sender: sender, Tools: registry, MaxSteps: 3, Recorder: recorder}
+	result, err := runner.Run(context.Background(), "test-provider", []provider.Message{
+		{Role: "user", Content: "Please inspect the README."},
+	}, provider.RequestOptions{}, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if result.ToolCalls != 1 || result.Response != "I inspected README.md." {
+		t.Fatalf("unexpected run result: %+v", result)
+	}
+	raw, err := os.ReadFile(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var saved struct {
+		Conversation []trajectoryMessage `json:"conversation"`
+		Execution struct {
+			ToolCalls []trajectoryToolCall `json:"tool_calls"`
+			ToolResults []trajectoryToolResult `json:"tool_results"`
+		} `json:"execution"`
+		Outcome struct {
+			Status string `json:"status"`
+			ToolCalls int `json:"tool_calls"`
+		} `json:"outcome"`
+	}
+	if err := json.Unmarshal([]byte(strings.TrimSpace(string(raw))), &saved); err != nil {
+		t.Fatalf("decode trajectory: %v", err)
+	}
+	if len(saved.Execution.ToolCalls) != 1 || len(saved.Execution.ToolResults) != 1 {
+		t.Fatalf("runtime tool evidence missing: %+v", saved.Execution)
+	}
+	if saved.Execution.ToolCalls[0].ID != "call_real_1" || saved.Execution.ToolResults[0].Status != "ok" {
+		t.Fatalf("tool call/result linkage is invalid: %+v", saved.Execution)
+	}
+	if saved.Outcome.Status != "completed" || saved.Outcome.ToolCalls != 1 {
+		t.Fatalf("wrong terminal outcome: %+v", saved.Outcome)
+	}
+	foundEnvelope := false
+	for _, message := range saved.Conversation {
+		if message.Role == "user" && strings.Contains(message.Content, `"type":"tool_result"`) {
+			foundEnvelope = true
+		}
+	}
+	if !foundEnvelope {
+		t.Fatal("conversation is missing the actual fuze-agent-v1 tool_result envelope")
+	}
+}
