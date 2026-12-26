@@ -259,7 +259,7 @@ func (r *TrajectoryRecorder) RecordModelResponse(record *trajectoryRecord, respo
 	}
 	if response.Type == AgentResponseFinal {
 		record.Conversation = append(record.Conversation, trajectoryMessage{
-			Role: "assistant", Content: redactTrajectoryText(response.Response),
+			Role: "assistant", Content: redactTrajectoryContent(response.Response),
 		})
 	} else {
 		clean := redactTrajectoryJSON(encoded)
